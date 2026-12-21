@@ -151,6 +151,12 @@ jobs:
           ffmpeg -y -v error -ss "$SUN_T" -i out_mp4/lantern_bridge.mp4 -frames:v 1 -vf "scale=540:960" out_preview/sunrise_ending.jpg
           ffmpeg -y -v error -ss "$STORM_T" -i out_mp4/lantern_bridge.mp4 -frames:v 1 -vf "scale=540:960" out_preview/storm_rain.jpg
           ffmpeg -y -v error -ss "$SWING_T" -i out_mp4/lantern_bridge.mp4 -frames:v 1 -vf "scale=540:960" out_preview/swing_joy.jpg
+          MOM_T=$(python3 -c "import json; segs=json.load(open('work/timings.json'))['segments']; s=[x for x in segs if x.get('scene')=='town_window']; print(round((s[0]['start']+s[0]['end'])/2,2) if s else 40.0)")
+          NORA_T=$(python3 -c "import json; segs=json.load(open('work/timings.json'))['segments']; s=[x for x in segs if x.get('scene')=='nora_alone']; print(round((s[0]['start']+s[0]['end'])/2,2) if s else 75.0)")
+          BAL_T=$(python3 -c "import json; segs=json.load(open('work/timings.json'))['segments']; s=[x for x in segs if x.get('scene')=='tower_balcony']; print(round((s[0]['start']+s[0]['end'])/2,2) if s else 130.0)")
+          ffmpeg -y -v error -ss "$MOM_T" -i out_mp4/lantern_bridge.mp4 -frames:v 1 -vf "scale=540:960" out_preview/mom_window.jpg
+          ffmpeg -y -v error -ss "$NORA_T" -i out_mp4/lantern_bridge.mp4 -frames:v 1 -vf "scale=540:960" out_preview/nora_alone.jpg
+          ffmpeg -y -v error -ss "$BAL_T" -i out_mp4/lantern_bridge.mp4 -frames:v 1 -vf "scale=540:960" out_preview/tower_balcony.jpg
           ls -lh out_mp4/ out_preview/
       - uses: actions/upload-artifact@v4
         with:

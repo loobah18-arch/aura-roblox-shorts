@@ -247,13 +247,13 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
   if (s.scene === "town_window") {
     out.fx.push({
       key: "windowglow", cw: 280, ch: 360, draw: fxWindowGlow,
-      x: MOM_AT[0], y: D0 + 2.35, z: -36.38, w: 2.2, h: 2.8, soft: true,
+      x: MOM_AT[0] + 0.55, y: D0 + 2.35, z: -36.32, w: 1.9, h: 2.3, soft: true,
     });
-    out.places.push(person(cam, "mom", MOM, 7, MOM_AT[0], D0, MOM_AT[2], {
+    out.places.push(person(cam, "mom", MOM, 7, MOM_AT[0] + 0.3, D0, MOM_AT[2], {
       mode: "stand", expr: "cry", blink: 0, facing: 1, headTilt: 4,
       lantern: { bright: 0.72, tint: "#ffca62", side: 1, scale: 0.92 },
-    }, 0.98));
-    blob(out, MOM_AT[0], D0, MOM_AT[2], 1.0);
+    }, 0.96));
+    blob(out, MOM_AT[0] + 0.3, D0, MOM_AT[2], 1.0);
     return out;
   }
 
@@ -290,7 +290,7 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
     blob(out, -1.62, D0, -24.2, 1.0);
   } else {
     // Leo holds his lantern right in his hand (side: -1 -> toward Nora!)
-    out.places.push(person(cam, "leo", LEO, 1, leoX, leoKneel ? yLeo - 0.14 : yLeo, leoZ, {
+    out.places.push(person(cam, "leo", LEO, 1, leoX, leoKneel ? yLeo - 0.04 : yLeo, leoZ, {
       mode: leoRun ? "march" : "stand",
       expr: leoMoodExpr,
       blink: lidAt(t, 11),
@@ -304,7 +304,7 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
   }
 
   // Nora holds her lantern in her raised hand (side: +1 -> toward Leo!)
-  out.places.push(person(cam, "nora", NORA, 3, noraX, s.scene === "nora_alone" ? yNora - 0.12 : yNora, noraZ, {
+  out.places.push(person(cam, "nora", NORA, 3, noraX, yNora, noraZ, {
     mode: s.scene === "nora_alone" ? "sit" : "stand",
     expr: noraMoodExpr,
     blink: noraMoodExpr === "cry" ? 0 : lidAt(t, 22),

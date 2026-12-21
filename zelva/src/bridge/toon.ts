@@ -582,7 +582,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
       const hasL = lantern && (lantern.side ?? 1) === side;
       arms.push({
         pts: hasL
-          ? [sh(side), [tcx + side * (1.05 * T.a + 8 * u), sh(side)[1] + 0.34 * HH], [tcx + side * (0.92 * T.a + 10 * u), torsoBot - 0.14 * HH]]
+          ? [sh(side), [tcx + side * (1.12 * T.a + 12 * u), sh(side)[1] + 0.14 * HH], [tcx + side * (1.28 * T.a + 18 * u), sh(side)[1] + 0.06 * HH]]
           : [sh(side), [tcx + side * (1.1 * T.a + 6 * u), sh(side)[1] + 0.4 * HH], [tcx + side * (1.2 * T.a + 10 * u), torsoBot + 0.04 * HH]],
         front: !!hasL,
       });
@@ -1207,16 +1207,16 @@ export const fxChalkStars = (p: Pen) => {
   });
 };
 
-/** warm glowing cottage window card placed behind Mom during Act 2 dread on 280 x 360 */
+/** warm soft golden cottage-window light spill behind Mom (Act 2 dread) on 280 x 360 */
 export const fxWindowGlow = (p: Pen) => {
   const g = p.g;
-  const gr = g.createRadialGradient(140, 180, 20, 140, 180, 140);
-  gr.addColorStop(0, "rgba(255,220,130,0.92)");
-  gr.addColorStop(0.55, "rgba(255,175,78,0.45)");
+  const gr = g.createRadialGradient(140, 180, 12, 140, 180, 138);
+  gr.addColorStop(0, "rgba(255,232,155,0.88)");
+  gr.addColorStop(0.45, "rgba(255,190,92,0.48)");
+  gr.addColorStop(0.78, "rgba(255,155,60,0.16)");
   gr.addColorStop(1, "rgba(255,150,50,0)");
   g.fillStyle = gr; g.fillRect(0, 0, 280, 360);
-  p.poly(rrect(72, 68, 208, 292, 12), "#ffe39a", 10);
-  p.stroke([[140, 68], [140, 292]], 8, "#593b2a");
-  p.stroke([[72, 180], [208, 180]], 8, "#593b2a");
-  p.poly(rrect(56, 290, 224, 314, 6), "#7a5338", 8);
+  p.poly(rrect(92, 96, 188, 260, 8), "rgba(255,232,158,0.68)", 0);
+  p.stroke([[140, 96], [140, 260]], 4, "rgba(95,62,38,0.55)");
+  p.stroke([[92, 178], [188, 178]], 4, "rgba(95,62,38,0.55)");
 };

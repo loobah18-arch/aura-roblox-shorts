@@ -196,7 +196,7 @@ export const camAt = (id: number, f: number): Cam => {
         return { pos: lerpV([-1.35, D0 + 1.62, -19.6], [-1.05, D0 + 1.54, -20.8], g), look: [-1.1, D0 + 1.32, -23.8], fov: L(44, 40, g), roll: -0.01 };
       }
       // Final wide sunrise shot (lb25_close): Nora & Mom on sunlit deck below + Leo smiling high on the stone tower!
-      return { pos: lerpV([-0.3, D0 + 2.8, -32.2], [0.25, 12.2, -39.5], g), look: [-0.2, 10.6, -24.5], fov: L(52, 58, g), roll: 0.0 };
+      return { pos: lerpV([-0.3, D0 + 3.2, -33.5], [0.25, 13.8, -42.5], g), look: [-0.15, 12.2, -25.0], fov: L(56, 62, g), roll: 0.0 };
   }
 };
 
