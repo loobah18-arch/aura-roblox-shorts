@@ -1,35 +1,21 @@
-# Style Card — "In This Town / Aura" 3D Roblox Shorts
+# Style Card — Engine A: Three.js + Remotion ("In This Town / Aura")
 
-Locked from the 3 attached reference videos (contact sheet: `docs/reference_contact_sheet.jpg`).
+*Updated 2026-12-21 from full [`rea-video`](https://github.com/JuneYaooo/rea-video) reverse-engineering of all 3 attached Aura reels (see `docs/VIDEO.md`). Blender engine was ditched after the Round 2 shootout.*
 
-## Measured Targets (from the 3 reference reels)
-| Metric | Reference Reels | Target for Both Engines |
+## Locked Targets
+| Metric | Reference Reels (Measured) | Engine A Target |
 |---|---|---|
-| Frame | 1080×1920 (9:16), 30 fps | 1080×1920, 30 fps |
-| Length (shootout) | 33.5–40.1 s full | **10.0 s (300 frames)** test clip |
-| Length (daily auto) | 33.5–40.1 s | **35–45 s** standalone stories |
-| Loudness | −14.1 LUFS, TP −1.5 to −2.4 dB | **−14.1 LUFS**, TP ≤ −1.5 dB |
-| Shot pace | Fast burst cuts (1–3 s, bursts 0.3–0.8 s) | **7 cuts in 10.0 s** (~1.4 s avg) |
-| Dialogue | Characters talk directly in short punchy lines | 3 distinct character voices + lip sync |
+| Frame | 1080×1920, 30 fps | **1080×1920 native, 30 fps** |
+| Brightness / Saturation | `0.240–0.292` / `0.574–0.715` | `~0.24–0.28` / `~0.56–0.62` |
+| Loudness | **−14.1 LUFS**, LRA 2.4–3.5 LU | **−14.1 LUFS** (±0.4), TP ≤ −1.5 dB |
+| Audio pattern | Deep badass hero + booming giant + silence → bass/phonk drop | Same! |
+| Cut pace | 19–38 cuts per 33–40 s (incl. 0.1–0.2 s impact bursts) | 7–8 beats + B&W manga impact flash in 10 s test |
+| Render cost / device | — | **$0 free public GitHub Actions CPU** (zero phone rendering) |
 
-## Visual Checklist (What MUST Read in Every Test Frame)
-1. **Textured Roblox bodies (NOT flat plastic boxes):** cable-knit green sweater (Kai), stone/dark-slate armor plates & royal trim (Storm King), teal knit hoodie (Mira), denim/leather boots, beveled edges.
-2. **Sculpted chunky hair & accessories:** layered hair clumps, red scarf with tail (Kai), glowing golden candle crown + beard + dark red cape (Storm King), pigtails + floating glowing cyan orbs (Mira).
-3. **Expressive faces + lip sync:** 3D head decal with brows, eyes (amber/gold glow on Storm King!), talking mouth tied to real voice loudness (`mouth_env.json`), reaction change ~6 frames after stomp/twist.
-4. **Lighting (R3/R4 Roblox rules):**
-   - Deep indigo fantasy night sky + warm ember horizon glow + stars.
-   - **45° face key light slightly above camera + rim/back light** on every close-up so faces have shape (never flat, never pitch-black).
-   - Emissive glowing rune circle casts a warm gold light pool onto Kai's boots and Storm King's ankles.
-5. **Wild camera swings (never static):**
-   - Shot 1 (`s1_open`): High top-down / tilted reveal of glowing circle + towering giant shadow.
-   - Shot 2 (`s2_king`): Looming low-angle giant close-up (glowing gold eyes + candle crown fill frame).
-   - Shot 3 (`s3_kai`): Tight hero close-up (face + sweater + scarf + moving mouth).
-   - Shot 4 (`s4_stomp`): Worm's-eye boot stomp + camera shake + lightning + ballistic flying stone slabs!
-   - Shot 5 (`s5_mira`): Sidekick reaction close-up (glowing cyan orbs + shocked mouth).
-   - Shot 6 (`s6_hero_rise`): Low-angle push-in on Kai smiling as amber ring ignites at his boots.
-   - Shot 7 (`s7_shock`): Wide spectacle pullback + Storm King eyes blow bright gold + lightning overhead.
-6. **Captions:** Playfair Display white serif, thick black stroke, bold gold uppercase emphasis word (`CIRCLE`, `TEN`, `MOVE`, `WHO?!`), positioned cleanly in the lower-mid third (never covering faces).
-7. **Voice trick (Drive Episode 4 `voice_roblox.sh`):**
-   - Kid & sidekick (Kai, Mira): Kokoro base → ffmpeg `pitch × 1.36`, `speed × 1.25` (playful Roblox-short tone).
-   - Giant (Storm King): Kokoro `am_onyx` → `pitch × 0.72`, `speed × 0.90` + gentle low-shelf boom so he sounds gigantic.
-8. **Zero slop / zero stolen IP:** 100% original characters (Kai, Storm King, Mira), original dialogue, original procedural geometry/shaders, licensed Playfair Display OFL font.
+## Key Visual Rules (From `docs/VIDEO.md`)
+1. **Palette:** deep midnight `#0c0c24`, indigo `#0c2454`, crimson shadow `#240c24`, blazing gold `#ffd14a` / `#ff9911`, electric cyan `#22e3ff`.
+2. **Hair & faces:** swept parted layered bangs (no flat bricks!), bold angled brows, upper eyelid crease, expressive shaped eyes with catchlights, lip-synced mouths.
+3. **Outfits:** cable-knit sweater with ribbed cuffs + stitched patch + folded scarf tail (Kai); crimson mantle + carved stone brow/nose + concentric glowing gold ring eyes + diamond-flame crown (Storm King); ribbed knit + cyan shoulder gauntlets/orbs (Mira).
+4. **Poses & camera:** 3/4 body angles, bent elbows/acting hands, slight roll on impact, fast push-ins, worm's-eye stomp, top-down circle reveal, **B&W manga impact beat** on the climax twist.
+5. **Fast CPU glow:** layered additive glow halos & sheaths in Three.js (fast on `swangle`, no heavy post-processing slowdown).
+6. **Dynamic captions:** Playfair Display white serif + crisp outline + single gold CAPS accent; lower-third default, upper-third on reaction beats.

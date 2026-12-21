@@ -13,11 +13,43 @@ export type WeaveKind =
   | 'cobble';
 
 const TEX_CACHE = new Map<string, THREE.CanvasTexture>();
+const GLOW_CACHE = new Map<string, THREE.CanvasTexture>();
 
 function shadeHex(hex: string, k: number): string {
   const c = new THREE.Color(hex);
   c.offsetHSL(0, 0, k);
   return '#' + c.getHexString();
+}
+
+/** Soft radial glow sprite texture for instant CPU-friendly Aura bloom halos (no heavy post-fx pass!). */
+export function makeGlowSprite(colorHex: string, scale: number, opacity = 0.72): THREE.Sprite {
+  let tex = GLOW_CACHE.get(colorHex);
+  if (!tex) {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    const grad = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+    grad.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+    grad.addColorStop(0.18, colorHex);
+    grad.addColorStop(0.55, colorHex + '55');
+    grad.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    GLOW_CACHE.set(colorHex, tex);
+  }
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    transparent: true,
+    opacity,
+  });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(scale, scale, 1);
+  return sp;
 }
 
 export function makeWeaveTexture(
@@ -54,19 +86,19 @@ export function makeWeaveTexture(
 
   if (kind === 'cable') {
     for (let x = 0; x < size; x += 32) {
-      g.fillStyle = col(-0.08);
+      g.fillStyle = col(-0.09);
       g.fillRect(x, 0, 5, size);
-      for (let y = 0; y < size; y += 24) {
-        g.strokeStyle = col(0.085);
+      for (let y = 0; y < size; y += 22) {
+        g.strokeStyle = col(0.095);
         g.lineWidth = 5;
         g.beginPath();
         g.moveTo(x + 9, y);
-        g.bezierCurveTo(x + 25, y + 7, x + 25, y + 17, x + 9, y + 24);
+        g.bezierCurveTo(x + 25, y + 7, x + 25, y + 15, x + 9, y + 22);
         g.stroke();
-        g.strokeStyle = col(-0.055);
+        g.strokeStyle = col(-0.06);
         g.beginPath();
         g.moveTo(x + 25, y);
-        g.bezierCurveTo(x + 9, y + 7, x + 9, y + 17, x + 25, y + 24);
+        g.bezierCurveTo(x + 9, y + 7, x + 9, y + 15, x + 25, y + 22);
         g.stroke();
       }
     }
@@ -74,7 +106,7 @@ export function makeWeaveTexture(
     for (let y = 0; y < size; y += 10) {
       for (let x = 0; x < size; x += 10) {
         const k = (rnd() - 0.5) * 0.04;
-        g.fillStyle = col(0.045 + k);
+        g.fillStyle = col(0.05 + k);
         g.beginPath();
         g.ellipse(x + 2.5, y + 5, 2.3, 4.5, 0.45, 0, Math.PI * 2);
         g.fill();
@@ -85,7 +117,7 @@ export function makeWeaveTexture(
     }
   } else if (kind === 'denim') {
     for (let i = -size; i < size * 2; i += 5) {
-      g.strokeStyle = col(rnd() < 0.5 ? 0.032 : -0.028);
+      g.strokeStyle = col(rnd() < 0.5 ? 0.035 : -0.03);
       g.lineWidth = 2;
       g.beginPath();
       g.moveTo(i, 0);
@@ -104,20 +136,19 @@ export function makeWeaveTexture(
       g.fill();
     }
   } else if (kind === 'hair') {
-    // Soft organic matte sheen (no vertical barcode stripes on UV-mapped bangs)
-    for (let i = 0; i < 1600; i++) {
-      g.fillStyle = col((rnd() - 0.5) * 0.055);
+    // Rich smooth sculpted sheen (no barcode UV stripes)
+    for (let i = 0; i < 1400; i++) {
+      g.fillStyle = col((rnd() - 0.5) * 0.06);
       g.beginPath();
-      g.ellipse(rnd() * size, rnd() * size, 10 + rnd() * 18, 4 + rnd() * 8, (rnd() - 0.5) * 0.5, 0, Math.PI * 2);
+      g.ellipse(rnd() * size, rnd() * size, 14 + rnd() * 22, 5 + rnd() * 9, (rnd() - 0.5) * 0.4, 0, Math.PI * 2);
       g.fill();
     }
   } else if (kind === 'armor' || kind === 'stone') {
     for (let i = 0; i < 2400; i++) {
-      g.fillStyle = col((rnd() - 0.5) * (kind === 'stone' ? 0.16 : 0.11));
-      g.fillRect(rnd() * size, rnd() * size, 2 + rnd() * 8, 2 + rnd() * 5);
+      g.fillStyle = col((rnd() - 0.5) * (kind === 'stone' ? 0.18 : 0.12));
+      g.fillRect(rnd() * size, rnd() * size, 2 + rnd() * 9, 2 + rnd() * 6);
     }
-    // carved panel lines / cracks
-    g.strokeStyle = col(-0.14);
+    g.strokeStyle = col(-0.16);
     g.lineWidth = kind === 'armor' ? 4 : 3;
     for (let y = 64; y < size; y += 64) {
       g.beginPath();
@@ -126,23 +157,23 @@ export function makeWeaveTexture(
       g.stroke();
     }
     if (kind === 'stone') {
-      g.strokeStyle = col(-0.2);
+      g.strokeStyle = col(-0.22);
       g.lineWidth = 2;
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 14; i++) {
         let px = rnd() * size;
         let py = rnd() * size;
         g.beginPath();
         g.moveTo(px, py);
         for (let k = 0; k < 4; k++) {
-          px += (rnd() - 0.5) * 45;
-          py += (rnd() - 0.5) * 45;
+          px += (rnd() - 0.5) * 48;
+          py += (rnd() - 0.5) * 48;
           g.lineTo(px, py);
         }
         g.stroke();
       }
     }
   } else if (kind === 'cobble') {
-    g.fillStyle = col(-0.18);
+    g.fillStyle = col(-0.22);
     g.fillRect(0, 0, size, size);
     const rows = 4;
     const rh = size / rows;
@@ -153,19 +184,19 @@ export function makeWeaveTexture(
       for (let c = -1; c <= cols; c++) {
         const x = c * cw + off + 4;
         const y = r * rh + 4;
-        const k = (rnd() - 0.5) * 0.12;
+        const k = (rnd() - 0.5) * 0.13;
         g.fillStyle = col(k + 0.03);
         g.beginPath();
         g.roundRect(x, y, cw - 8, rh - 8, 8);
         g.fill();
-        g.strokeStyle = col(k + 0.09);
+        g.strokeStyle = col(k + 0.1);
         g.lineWidth = 2;
         g.stroke();
       }
     }
   } else {
     for (let i = 0; i < 2000; i++) {
-      g.fillStyle = col((rnd() - 0.5) * 0.025);
+      g.fillStyle = col((rnd() - 0.5) * 0.024);
       g.fillRect(rnd() * size, rnd() * size, 3, 3);
     }
   }
@@ -190,11 +221,12 @@ export function fabricMat(
     map: makeWeaveTexture(base, kind, false, rep, rep),
     bumpMap: makeWeaveTexture(base, kind, true, rep, rep),
     bumpScale: opts?.bump ?? 0.025,
-    roughness: opts?.rough ?? (kind === 'leather' ? 0.42 : kind === 'armor' ? 0.38 : 0.78),
-    metalness: opts?.metal ?? (kind === 'armor' ? 0.35 : 0.0),
+    roughness: opts?.rough ?? (kind === 'leather' ? 0.38 : kind === 'armor' ? 0.34 : 0.78),
+    metalness: opts?.metal ?? (kind === 'armor' ? 0.42 : 0.0),
   });
 }
 
+/** Expressive anime-Roblox face painter informed by rea-video breakdown (docs/VIDEO.md). */
 export function paintFace(
   ctx: CanvasRenderingContext2D,
   opts: {
@@ -205,6 +237,7 @@ export function paintFace(
     isKing?: boolean;
     browColor?: string;
     blush?: boolean;
+    irisColor?: string;
   }
 ) {
   const W = ctx.canvas.width;
@@ -213,164 +246,192 @@ export function paintFace(
   ctx.fillStyle = opts.skin;
   ctx.fillRect(0, 0, W, H);
 
-  // subtle skin warmth shading around edges
-  const grad = ctx.createRadialGradient(W * 0.5, H * 0.46, W * 0.14, W * 0.5, H * 0.5, W * 0.62);
-  grad.addColorStop(0, 'rgba(255,245,235,0.06)');
-  grad.addColorStop(1, 'rgba(15,10,20,0.22)');
+  // Soft 3D cheekbone & forehead shading (looks alive under dramatic Aura lighting!)
+  const grad = ctx.createRadialGradient(W * 0.5, H * 0.44, W * 0.14, W * 0.5, H * 0.5, W * 0.65);
+  grad.addColorStop(0, 'rgba(255,248,240,0.08)');
+  grad.addColorStop(1, 'rgba(18,12,28,0.28)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
   if (opts.blush) {
-    ctx.fillStyle = 'rgba(235,105,115,0.24)';
+    ctx.fillStyle = 'rgba(238,100,118,0.22)';
     ctx.beginPath();
-    ctx.ellipse(W * 0.23, H * 0.60, 22, 11, 0, 0, Math.PI * 2);
-    ctx.ellipse(W * 0.77, H * 0.60, 22, 11, 0, 0, Math.PI * 2);
+    ctx.ellipse(W * 0.22, H * 0.60, 22, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(W * 0.78, H * 0.60, 22, 10, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
   const expr = opts.expr;
-  const lx = W * 0.33;
-  const rx = W * 0.67;
-  const ey = H * 0.46;
+  const lx = W * 0.32;
+  const rx = W * 0.68;
+  const ey = H * 0.47;
 
-  // Brows
-  ctx.strokeStyle = opts.browColor || '#1f1612';
+  // Tapered anime-Roblox eyebrows
+  ctx.strokeStyle = opts.browColor || '#1e1410';
   ctx.lineCap = 'round';
   ctx.lineWidth = opts.isKing ? 18 : 11;
   let bAng = 0;
   let bLift = 0;
   if (expr === 'angry') {
-    bAng = 0.28;
+    bAng = 0.30;
     bLift = 8;
   } else if (expr === 'smirk' || expr === 'grin') {
-    bAng = 0.10;
-    bLift = -4;
+    bAng = 0.12;
+    bLift = 0;
   } else if (expr === 'wow' || expr === 'shock' || expr === 'scared') {
     bAng = -0.18;
-    bLift = -22;
+    bLift = -20;
   } else if (expr === 'worried') {
-    bAng = -0.25;
+    bAng = -0.26;
     bLift = -10;
   }
   ctx.beginPath();
-  ctx.moveTo(lx - 26, ey - 38 + bLift - Math.sin(bAng) * 24);
-  ctx.lineTo(lx + 24, ey - 38 + bLift + Math.sin(bAng) * 24);
+  ctx.moveTo(lx - 28, ey - 31 + bLift - Math.sin(bAng) * 26);
+  ctx.lineTo(lx + 24, ey - 31 + bLift + Math.sin(bAng) * 26);
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.moveTo(rx - 24, ey - 38 + bLift + Math.sin(bAng) * 24);
-  ctx.lineTo(rx + 26, ey - 38 + bLift - Math.sin(bAng) * 24);
+  ctx.moveTo(rx - 24, ey - 31 + bLift + Math.sin(bAng) * 26);
+  ctx.lineTo(rx + 28, ey - 31 + bLift - Math.sin(bAng) * 26);
   ctx.stroke();
 
-  // Eyes
+  // Eyes (upper eyelid crease + shaped sclera + iris gradient + catchlight — NO goofy plain circles!)
   if (opts.isKing) {
-    // Deep sockets behind the 3D emissive gold eyes
-    ctx.fillStyle = '#12131c';
+    ctx.fillStyle = '#0e101c';
     ctx.beginPath();
-    ctx.roundRect(lx - 34, ey - 20, 68, 40, 8);
-    ctx.roundRect(rx - 34, ey - 20, 68, 40, 8);
+    ctx.roundRect(lx - 36, ey - 22, 72, 42, 8);
+    ctx.roundRect(rx - 36, ey - 22, 72, 42, 8);
     ctx.fill();
   } else if (opts.blink) {
-    ctx.strokeStyle = '#151212';
+    ctx.strokeStyle = '#151014';
     ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(lx - 20, ey);
-    ctx.lineTo(lx + 20, ey);
-    ctx.moveTo(rx - 20, ey);
-    ctx.lineTo(rx + 20, ey);
+    ctx.moveTo(lx - 22, ey + 2);
+    ctx.quadraticCurveTo(lx, ey + 8, lx + 22, ey + 2);
+    ctx.moveTo(rx - 22, ey + 2);
+    ctx.quadraticCurveTo(rx, ey + 8, rx + 22, ey + 2);
     ctx.stroke();
   } else {
     const big = expr === 'wow' || expr === 'shock' || expr === 'scared';
-    const rxE = big ? 20 : 16;
-    const ryE = big ? 24 : 20;
-    // whites
-    ctx.fillStyle = '#f8f9fc';
-    ctx.strokeStyle = '#151317';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.ellipse(lx, ey, rxE, ryE, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(rx, ey, rxE, ryE, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    const cool = expr === 'smirk' || expr === 'grin';
+    const ew = big ? 23 : 20;
+    const eh = big ? 25 : cool ? 14 : 18;
+    const irisHex = opts.irisColor || '#2f5d96';
 
-    // irises
-    const pScale = big ? 0.62 : 0.85;
-    ctx.fillStyle = '#1b2236';
-    ctx.beginPath();
-    ctx.ellipse(lx, ey + 1, 9 * pScale, 12 * pScale, 0, 0, Math.PI * 2);
-    ctx.ellipse(rx, ey + 1, 9 * pScale, 12 * pScale, 0, 0, Math.PI * 2);
-    ctx.fill();
+    for (const cx of [lx, rx]) {
+      // sclera
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(cx - ew, ey - eh, ew * 2, eh * 2, 10);
+      ctx.fill();
 
-    // highlights
-    ctx.fillStyle = '#ffffff';
+      // iris + pupil + bottom sheen
+      const irW = big ? 9.5 : 11;
+      const irH = big ? 13 : Math.min(12.5, eh - 1);
+      ctx.fillStyle = '#131b30';
+      ctx.beginPath();
+      ctx.ellipse(cx, ey + 1, irW, irH, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = irisHex;
+      ctx.beginPath();
+      ctx.ellipse(cx, ey + 3, irW * 0.78, irH * 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0c1020';
+      ctx.beginPath();
+      ctx.ellipse(cx, ey + 1, irW * 0.42, irH * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // crisp upper eyelid lash line
+      ctx.strokeStyle = '#120d14';
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - ew - 3, ey - eh + 2);
+      ctx.quadraticCurveTo(cx, ey - eh - 5, cx + ew + 3, ey - eh + 2);
+      ctx.stroke();
+
+      // twin catchlights
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx - 5, ey - 5, 4.2, 0, Math.PI * 2);
+      ctx.arc(cx + 4, ey + 4, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // subtle sculpted nose shadow
+    ctx.fillStyle = 'rgba(40,22,18,0.16)';
     ctx.beginPath();
-    ctx.arc(lx - 5, ey - 6, 4.5, 0, Math.PI * 2);
-    ctx.arc(rx - 5, ey - 6, 4.5, 0, Math.PI * 2);
+    ctx.ellipse(W * 0.5, H * 0.61, 7, 4, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Mouth (expression + lip-sync talk opening 0..1)
-  const my = H * 0.72;
+  // Mouth (expression + lip sync)
+  const my = H * 0.74;
   const open = Math.max(0, Math.min(1, opts.talk));
   if (open > 0.14) {
-    const mh = 12 + open * 30;
-    const mw = opts.isKing ? 44 + open * 16 : 26 + open * 14;
+    const mh = 11 + open * 28;
+    const mw = opts.isKing ? 44 + open * 16 : 24 + open * 14;
     ctx.fillStyle = '#240f14';
     ctx.strokeStyle = '#120a0d';
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.roundRect(W * 0.5 - mw, my - mh * 0.5, mw * 2, mh, 14);
+    ctx.roundRect(W * 0.5 - mw, my - mh * 0.5, mw * 2, mh, 12);
     ctx.fill();
     ctx.stroke();
-    // teeth bar
     if (open > 0.25) {
       ctx.fillStyle = '#f8f5ef';
-      ctx.fillRect(W * 0.5 - mw * 0.65, my - mh * 0.42, mw * 1.3, 8);
+      ctx.fillRect(W * 0.5 - mw * 0.65, my - mh * 0.42, mw * 1.3, 7);
     }
-    // tongue
     if (open > 0.45) {
       ctx.fillStyle = '#d65d68';
       ctx.beginPath();
-      ctx.ellipse(W * 0.5, my + mh * 0.30, mw * 0.48, mh * 0.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(W * 0.5, my + mh * 0.28, mw * 0.46, mh * 0.2, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (expr === 'grin' || expr === 'smile') {
-    ctx.strokeStyle = '#1a1214';
-    ctx.lineWidth = 8;
+  } else if (expr === 'grin') {
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#171014';
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.arc(W * 0.5, my - 10, expr === 'grin' ? 36 : 28, 0.22 * Math.PI, 0.78 * Math.PI);
+    ctx.moveTo(W * 0.34, my - 4);
+    ctx.quadraticCurveTo(W * 0.5, my + 24, W * 0.66, my - 6);
+    ctx.quadraticCurveTo(W * 0.5, my + 4, W * 0.34, my - 4);
+    ctx.fill();
+    ctx.stroke();
+  } else if (expr === 'smile') {
+    ctx.strokeStyle = '#1a1214';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(W * 0.5, my - 10, 26, 0.22 * Math.PI, 0.78 * Math.PI);
     ctx.stroke();
   } else if (expr === 'smirk') {
     ctx.strokeStyle = '#1a1214';
     ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.moveTo(W * 0.40, my + 4);
-    ctx.quadraticCurveTo(W * 0.54, my + 12, W * 0.64, my - 8);
+    ctx.moveTo(W * 0.40, my + 2);
+    ctx.quadraticCurveTo(W * 0.55, my + 10, W * 0.66, my - 9);
     ctx.stroke();
   } else if (expr === 'wow' || expr === 'shock' || expr === 'scared') {
     ctx.fillStyle = '#240f14';
     ctx.strokeStyle = '#120a0d';
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.ellipse(W * 0.5, my, opts.isKing ? 44 : 22, opts.isKing ? 28 : 26, 0, 0, Math.PI * 2);
+    ctx.ellipse(W * 0.5, my, opts.isKing ? 40 : 20, opts.isKing ? 24 : 24, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   } else if (expr === 'angry') {
     ctx.strokeStyle = '#120a0d';
-    ctx.lineWidth = 9;
+    ctx.lineWidth = 8.5;
     ctx.beginPath();
     ctx.moveTo(W * 0.34, my + 8);
     ctx.quadraticCurveTo(W * 0.5, my - 12, W * 0.66, my + 8);
     ctx.stroke();
   } else {
     ctx.strokeStyle = '#1a1214';
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 6.5;
     ctx.beginPath();
-    ctx.moveTo(W * 0.39, my);
-    ctx.lineTo(W * 0.61, my);
+    ctx.moveTo(W * 0.40, my);
+    ctx.lineTo(W * 0.60, my);
     ctx.stroke();
   }
 }
@@ -387,13 +448,17 @@ export type RigHandles = {
   faceCtx: CanvasRenderingContext2D;
   faceTex: THREE.CanvasTexture;
   eyeGlowMat?: THREE.MeshStandardMaterial;
+  eyeHalos?: THREE.Sprite[];
   flames?: THREE.Mesh[];
+  flameHalos?: THREE.Sprite[];
   orbs?: THREE.Mesh[];
-  scarfTail?: THREE.Mesh;
+  orbHalos?: THREE.Sprite[];
+  scarfTail?: THREE.Group;
   skinHex: string;
   browHex: string;
   isKing: boolean;
   blush: boolean;
+  irisHex: string;
 };
 
 export type RigSpec = {
@@ -417,82 +482,114 @@ export function buildRobloxRig(spec: RigSpec): RigHandles {
   root.scale.setScalar(spec.scale);
   const isKing = !!spec.isKing;
 
-  const topMat = fabricMat(spec.top, spec.topWeave, { rep: 2, bump: isKing ? 0.045 : 0.032 });
-  const pantsMat = fabricMat(spec.pants, isKing ? 'armor' : 'denim', { rep: 2, bump: 0.025 });
-  const bootMat = fabricMat(spec.boots, 'leather', { rep: 2, bump: 0.02, rough: 0.42 });
-  const skinMat = fabricMat(spec.skin, 'skin', { rep: 1, bump: 0.008, rough: 0.62 });
-  const hairMat = fabricMat(spec.hair, 'hair', { rep: 2, bump: 0.03, rough: 0.52 });
+  const topMat = fabricMat(spec.top, spec.topWeave, { rep: 2, bump: isKing ? 0.048 : 0.036 });
+  const cuffMat = fabricMat(shadeHex(spec.top, -0.06), 'knit', { rep: 2, bump: 0.032 });
+  const pantsMat = fabricMat(spec.pants, isKing ? 'armor' : 'denim', { rep: 2, bump: 0.026 });
+  const bootMat = fabricMat(spec.boots, 'leather', { rep: 2, bump: 0.022, rough: 0.38 });
+  const skinMat = fabricMat(spec.skin, 'skin', { rep: 1, bump: 0.006, rough: 0.60 });
+  const hairMat = fabricMat(spec.hair, 'hair', { rep: 1, bump: 0.015, rough: 0.48 });
   const goldMat = new THREE.MeshStandardMaterial({
     color: spec.gold || '#f5b832',
-    metalness: 0.82,
-    roughness: 0.24,
+    metalness: 0.85,
+    roughness: 0.20,
   });
 
-  // Legs (Roblox proportions: legs almost as tall as torso!)
+  // Legs (Roblox proportions + chunky boots with soles)
   const makeLeg = (x: number) => {
     const g = new THREE.Group();
     g.position.set(x, 0.88, 0);
-    const thigh = new THREE.Mesh(new RoundedBoxGeometry(0.41, 0.62, 0.42, 3, 0.06), pantsMat);
+    const thigh = new THREE.Mesh(new RoundedBoxGeometry(0.40, 0.62, 0.42, 3, 0.07), pantsMat);
     thigh.position.set(0, -0.31, 0);
     thigh.castShadow = thigh.receiveShadow = true;
     g.add(thigh);
-    const boot = new THREE.Mesh(new RoundedBoxGeometry(0.45, 0.30, 0.52, 3, 0.07), bootMat);
-    boot.position.set(0, -0.73, 0.05);
+    const boot = new THREE.Mesh(new RoundedBoxGeometry(0.45, 0.26, 0.54, 3, 0.08), bootMat);
+    boot.position.set(0, -0.71, 0.06);
     boot.castShadow = boot.receiveShadow = true;
     g.add(boot);
+    const sole = new THREE.Mesh(
+      new RoundedBoxGeometry(0.47, 0.07, 0.56, 2, 0.02),
+      new THREE.MeshStandardMaterial({ color: '#17110d', roughness: 0.85 })
+    );
+    sole.position.set(0, -0.84, 0.06);
+    g.add(sole);
     return g;
   };
   const legL = makeLeg(-0.22);
   const legR = makeLeg(0.22);
   root.add(legL, legR);
 
-  // Torso group
+  // Torso
   const torso = new THREE.Group();
   torso.position.set(0, 0.90, 0);
   root.add(torso);
 
-  const chestW = isKing ? 1.18 : 0.88;
-  const chestH = isKing ? 0.96 : 0.86;
-  const chestD = isKing ? 0.64 : 0.46;
-  const chest = new THREE.Mesh(
-    new RoundedBoxGeometry(chestW, chestH, chestD, 4, 0.08),
-    topMat
-  );
+  const chestW = isKing ? 1.22 : 0.90;
+  const chestH = isKing ? 0.98 : 0.88;
+  const chestD = isKing ? 0.66 : 0.48;
+  const chest = new THREE.Mesh(new RoundedBoxGeometry(chestW, chestH, chestD, 4, 0.09), topMat);
   chest.position.set(0, chestH * 0.5, 0);
   chest.castShadow = chest.receiveShadow = true;
   torso.add(chest);
 
-  // Belt / waist trim
+  // Layered ribbed hem / stitched patch on Kai sweater
+  if (spec.id === 'kai') {
+    const hem = new THREE.Mesh(new RoundedBoxGeometry(chestW + 0.03, 0.13, chestD + 0.03, 2, 0.03), cuffMat);
+    hem.position.set(0, 0.14, 0);
+    torso.add(hem);
+    const patch = new THREE.Mesh(
+      new RoundedBoxGeometry(0.22, 0.18, 0.03, 2, 0.01),
+      fabricMat('#5c4632', 'denim', { rep: 1, bump: 0.02 })
+    );
+    patch.position.set(-0.24, 0.36, chestD * 0.5 + 0.01);
+    patch.rotation.z = -0.06;
+    torso.add(patch);
+  }
+
+  // Belt + brass buckle
   const belt = new THREE.Mesh(
-    new RoundedBoxGeometry(chestW + 0.05, 0.13, chestD + 0.05, 2, 0.03),
+    new RoundedBoxGeometry(chestW + 0.06, 0.12, chestD + 0.06, 2, 0.03),
     isKing ? goldMat : bootMat
   );
-  belt.position.set(0, 0.09, 0);
+  belt.position.set(0, 0.07, 0);
   torso.add(belt);
+  if (!isKing) {
+    const buckle = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.13, 0.06, 2, 0.02), goldMat);
+    buckle.position.set(0, 0.07, chestD * 0.5 + 0.03);
+    torso.add(buckle);
+  }
 
-  // Arms (flush to shoulders)
+  // Arms with ribbed cuffs + pauldrons/cyan gauntlets
   const makeArm = (side: -1 | 1) => {
     const g = new THREE.Group();
-    g.position.set(side * (chestW * 0.5 + 0.21), chestH - 0.10, 0);
+    g.position.set(side * (chestW * 0.5 + 0.20), chestH - 0.10, 0);
     const sleeve = new THREE.Mesh(
-      new RoundedBoxGeometry(isKing ? 0.44 : 0.37, 0.68, isKing ? 0.46 : 0.39, 3, 0.07),
+      new RoundedBoxGeometry(isKing ? 0.45 : 0.37, 0.66, isKing ? 0.47 : 0.39, 3, 0.08),
       topMat
     );
-    sleeve.position.set(0, -0.32, 0);
+    sleeve.position.set(0, -0.31, 0);
     sleeve.castShadow = sleeve.receiveShadow = true;
     g.add(sleeve);
+
+    if (!isKing) {
+      const cuff = new THREE.Mesh(
+        new RoundedBoxGeometry(0.39, 0.11, 0.41, 2, 0.03),
+        spec.id === 'mira'
+          ? new THREE.MeshStandardMaterial({ color: '#22e3ff', emissive: '#14b8d4', emissiveIntensity: 2.2, roughness: 0.25 })
+          : cuffMat
+      );
+      cuff.position.set(0, -0.60, 0);
+      g.add(cuff);
+    }
     const hand = new THREE.Mesh(
-      new RoundedBoxGeometry(isKing ? 0.40 : 0.32, 0.22, isKing ? 0.40 : 0.32, 3, 0.07),
+      new RoundedBoxGeometry(isKing ? 0.40 : 0.31, 0.22, isKing ? 0.40 : 0.31, 3, 0.08),
       skinMat
     );
-    hand.position.set(0, -0.74, 0);
+    hand.position.set(0, -0.73, 0);
     hand.castShadow = true;
     g.add(hand);
+
     if (isKing) {
-      const pauldron = new THREE.Mesh(
-        new RoundedBoxGeometry(0.56, 0.24, 0.56, 3, 0.07),
-        goldMat
-      );
+      const pauldron = new THREE.Mesh(new RoundedBoxGeometry(0.58, 0.25, 0.58, 3, 0.08), goldMat);
       pauldron.position.set(0, 0.04, 0);
       g.add(pauldron);
     }
@@ -502,86 +599,107 @@ export function buildRobloxRig(spec: RigSpec): RigHandles {
   const armR = makeArm(1);
   torso.add(armL, armR);
 
-  // Kai scarf + tail
-  let scarfTail: THREE.Mesh | undefined;
+  // Flowing sculpted red scarf + fluttering multi-segment tail (Kai / Mira collar)
+  let scarfTail: THREE.Group | undefined;
   if (spec.scarf) {
-    const scMat = fabricMat(spec.scarf, 'knit', { rep: 2, bump: 0.03 });
-    const collar = new THREE.Mesh(
-      new RoundedBoxGeometry(chestW + 0.12, 0.18, chestD + 0.18, 3, 0.07),
-      scMat
-    );
+    const scMat = fabricMat(spec.scarf, 'knit', { rep: 2, bump: 0.035 });
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.115, 12, 24), scMat);
+    collar.rotation.x = Math.PI / 2;
     collar.position.set(0, chestH + 0.02, 0.02);
     torso.add(collar);
-    scarfTail = new THREE.Mesh(new RoundedBoxGeometry(0.20, 0.56, 0.09, 2, 0.03), scMat);
-    scarfTail.position.set(0.22, chestH - 0.12, -(chestD * 0.5 + 0.14));
-    scarfTail.rotation.x = 0.45;
+
+    const knot = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.18, 0.18, 2, 0.06), scMat);
+    knot.position.set(0.18, chestH - 0.06, chestD * 0.5 + 0.06);
+    torso.add(knot);
+
+    scarfTail = new THREE.Group();
+    scarfTail.position.set(0.34, chestH - 0.02, 0.02);
+    const seg1 = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.15, 0.08, 2, 0.03), scMat);
+    seg1.position.set(0.20, -0.02, -0.08);
+    seg1.rotation.y = -0.35;
+    seg1.rotation.z = -0.18;
+    const seg2 = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.13, 0.06, 2, 0.025), scMat);
+    seg2.position.set(0.56, -0.10, -0.22);
+    seg2.rotation.y = -0.45;
+    seg2.rotation.z = -0.08;
+    scarfTail.add(seg1, seg2);
     torso.add(scarfTail);
   }
 
-  // Storm King royal cape + flush filled golden chest crest medallion
+  // Storm King crimson mantle + glowing royal diamond chest crest
   if (spec.cape) {
-    const capeMat = fabricMat(spec.cape, 'denim', { rep: 2, bump: 0.025, rough: 0.72 });
-    const cape = new THREE.Mesh(new RoundedBoxGeometry(chestW + 0.22, 1.55, 0.10, 2, 0.03), capeMat);
-    cape.position.set(0, chestH - 0.68, -(chestD * 0.5 + 0.08));
+    const capeMat = fabricMat(spec.cape, 'denim', { rep: 2, bump: 0.028, rough: 0.72 });
+    const cape = new THREE.Mesh(new RoundedBoxGeometry(chestW + 0.30, 1.62, 0.10, 2, 0.03), capeMat);
+    cape.position.set(0, chestH - 0.70, -(chestD * 0.5 + 0.09));
     cape.rotation.x = 0.14;
     cape.castShadow = true;
     torso.add(cape);
 
     const backing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.19, 0.19, 0.04, 24),
-      new THREE.MeshStandardMaterial({ color: '#1b1d28', roughness: 0.4, metalness: 0.5 })
+      new THREE.CylinderGeometry(0.21, 0.21, 0.04, 24),
+      new THREE.MeshStandardMaterial({ color: '#171928', roughness: 0.35, metalness: 0.55 })
     );
     backing.rotation.x = Math.PI / 2;
     backing.position.set(0, chestH * 0.62, chestD * 0.5 + 0.015);
     torso.add(backing);
 
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.032, 10, 24), goldMat);
-    rim.position.set(0, chestH * 0.62, chestD * 0.5 + 0.03);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.034, 10, 24), goldMat);
+    rim.position.set(0, chestH * 0.62, chestD * 0.5 + 0.032);
     torso.add(rim);
 
     const gem = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.085, 0),
-      new THREE.MeshStandardMaterial({ color: '#ffd966', emissive: '#ffaa11', emissiveIntensity: 2.2, roughness: 0.15 })
+      new THREE.OctahedronGeometry(0.09, 0),
+      new THREE.MeshStandardMaterial({ color: '#ffe380', emissive: '#ffaa11', emissiveIntensity: 3.0, roughness: 0.12 })
     );
-    gem.position.set(0, chestH * 0.62, chestD * 0.5 + 0.045);
+    gem.position.set(0, chestH * 0.62, chestD * 0.5 + 0.05);
     torso.add(gem);
+    const gHalo = makeGlowSprite('#ffaa22', 0.65, 0.55);
+    gHalo.position.set(0, chestH * 0.62, chestD * 0.5 + 0.08);
+    torso.add(gHalo);
   }
 
-  // Mira floating cyan shoulder orbs (subtle rim light behind shoulders so face never blows out)
+  // Mira glowing cyan shoulder orbs + soft additive halos (NO face blowout!)
   let orbs: THREE.Mesh[] | undefined;
+  let orbHalos: THREE.Sprite[] | undefined;
   if (spec.orbs) {
     const orbMat = new THREE.MeshStandardMaterial({
       color: spec.orbs,
       emissive: spec.orbs,
-      emissiveIntensity: 2.6,
+      emissiveIntensity: 2.8,
       roughness: 0.12,
     });
     orbs = [];
+    orbHalos = [];
     for (const sx of [-1, 1]) {
       const o = new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 18), orbMat);
-      o.position.set(sx * 0.72, chestH + 0.18, -0.05);
+      o.position.set(sx * 0.68, chestH + 0.16, -0.05);
       torso.add(o);
+      const hl = makeGlowSprite('#22e3ff', 0.72, 0.55);
+      hl.position.copy(o.position);
+      torso.add(hl);
       orbs.push(o);
+      orbHalos.push(hl);
     }
-    const oLight = new THREE.PointLight(spec.orbs, 0.48, 3.6);
-    oLight.position.set(0, chestH + 0.35, -0.45);
+    const oLight = new THREE.PointLight(spec.orbs, 0.42, 3.2);
+    oLight.position.set(0, chestH + 0.35, -0.5);
     torso.add(oLight);
   }
 
-  // Head + dynamic face CanvasTexture
+  // Head + face decal
   const head = new THREE.Group();
   head.position.set(0, chestH + 0.06, 0);
   torso.add(head);
 
-  const headSize = isKing ? 0.80 : 0.68;
+  const headSize = isKing ? 0.82 : 0.68;
   const headMesh = new THREE.Mesh(
-    new RoundedBoxGeometry(headSize, headSize, headSize, 4, 0.14),
+    new RoundedBoxGeometry(headSize, headSize, headSize, 4, 0.15),
     skinMat
   );
   headMesh.position.set(0, headSize * 0.5, 0);
   headMesh.castShadow = headMesh.receiveShadow = true;
   head.add(headMesh);
 
+  const irisHex = spec.id === 'mira' ? '#38a3b8' : '#2f5e9c';
   const faceCanvas = document.createElement('canvas');
   faceCanvas.width = 256;
   faceCanvas.height = 256;
@@ -596,122 +714,153 @@ export function buildRobloxRig(spec: RigSpec): RigHandles {
     isKing,
     browColor: spec.hair,
     blush: spec.id === 'mira',
+    irisColor: irisHex,
   });
   faceTex.needsUpdate = true;
 
-  const faceMat = new THREE.MeshStandardMaterial({
-    map: faceTex,
-    roughness: 0.62,
-    metalness: 0,
-  });
-  const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(headSize * 0.88, headSize * 0.88), faceMat);
+  const facePlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(headSize * 0.88, headSize * 0.88),
+    new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.58, metalness: 0 })
+  );
   facePlane.position.set(0, headSize * 0.5, headSize * 0.5 + 0.008);
   head.add(facePlane);
 
-  // Storm King glowing eyes + jagged stone beard + golden candle crown
+  // Storm King angular carved brow/nose + glowing concentric ring eyes + halo bloom + diamond crown!
   let eyeGlowMat: THREE.MeshStandardMaterial | undefined;
+  let eyeHalos: THREE.Sprite[] | undefined;
   let flames: THREE.Mesh[] | undefined;
+  let flameHalos: THREE.Sprite[] | undefined;
   if (isKing) {
+    const stoneMat = fabricMat('#596075', 'stone', { rep: 2, bump: 0.045 });
+    // Sculpted stone nose bridge & brow ridge
+    const nose = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.24, 0.14, 2, 0.03), stoneMat);
+    nose.position.set(0, headSize * 0.44, headSize * 0.5 + 0.04);
+    head.add(nose);
+    const brow = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.10, 0.14, 2, 0.02), stoneMat);
+    brow.position.set(0, headSize * 0.65, headSize * 0.5 + 0.04);
+    head.add(brow);
+
     eyeGlowMat = new THREE.MeshStandardMaterial({
-      color: '#ffd447',
-      emissive: '#ffaa00',
-      emissiveIntensity: 3.4,
+      color: '#ffe169',
+      emissive: '#ff9d00',
+      emissiveIntensity: 3.6,
       roughness: 0.1,
     });
+    eyeHalos = [];
     for (const sx of [-1, 1]) {
-      const eye = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.095, 0.03, 2, 0.02), eyeGlowMat);
-      eye.position.set(sx * 0.15, headSize * 0.53, headSize * 0.5 + 0.02);
+      const eye = new THREE.Mesh(new RoundedBoxGeometry(0.17, 0.10, 0.03, 2, 0.02), eyeGlowMat);
+      eye.position.set(sx * 0.16, headSize * 0.53, headSize * 0.5 + 0.02);
       head.add(eye);
       const pupil = new THREE.Mesh(
-        new THREE.SphereGeometry(0.028, 10, 10),
+        new THREE.SphereGeometry(0.032, 10, 10),
         new THREE.MeshBasicMaterial({ color: '#ffffff' })
       );
-      pupil.position.set(sx * 0.15, headSize * 0.53, headSize * 0.5 + 0.036);
+      pupil.position.set(sx * 0.16, headSize * 0.53, headSize * 0.5 + 0.038);
       head.add(pupil);
+
+      const eHalo = makeGlowSprite('#ffaa11', 0.46, 0.72);
+      eHalo.position.set(sx * 0.16, headSize * 0.53, headSize * 0.5 + 0.09);
+      head.add(eHalo);
+      eyeHalos.push(eHalo);
     }
 
-    // Jagged stone beard
-    const beardMat = fabricMat('#52586a', 'stone', { rep: 2, bump: 0.04 });
+    // Faceted crystal stone beard
+    const beardMat = fabricMat('#484e62', 'stone', { rep: 2, bump: 0.045 });
     for (let i = -2; i <= 2; i++) {
-      const h = i === 0 ? 0.36 : Math.abs(i) === 1 ? 0.28 : 0.20;
+      const h = i === 0 ? 0.38 : Math.abs(i) === 1 ? 0.29 : 0.21;
       const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.095, h, 4), beardMat);
       tooth.rotation.x = Math.PI;
-      tooth.position.set(i * 0.135, 0.04, headSize * 0.44);
+      tooth.position.set(i * 0.135, 0.03, headSize * 0.45);
       head.add(tooth);
     }
 
-    // Sculpted back hair slab
-    const kHair = new THREE.Mesh(
-      new RoundedBoxGeometry(headSize + 0.18, headSize + 0.08, 0.42, 3, 0.08),
-      hairMat
-    );
+    const kHair = new THREE.Mesh(new RoundedBoxGeometry(headSize + 0.18, headSize + 0.08, 0.40, 3, 0.09), hairMat);
     kHair.position.set(0, headSize * 0.52, -0.26);
     head.add(kHair);
 
-    // Golden 8-spire candle crown!
+    // Tall 8-spire golden crown with glowing diamond candle flames + halo bloom sprites!
     const crownBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(headSize * 0.56, headSize * 0.51, 0.22, 16, 1, false),
+      new THREE.CylinderGeometry(headSize * 0.58, headSize * 0.51, 0.24, 16),
       goldMat
     );
-    crownBand.position.set(0, headSize + 0.05, 0);
+    crownBand.position.set(0, headSize + 0.06, 0);
     head.add(crownBand);
 
     flames = [];
+    flameHalos = [];
     const flameMat = new THREE.MeshStandardMaterial({
-      color: '#ffe57f',
-      emissive: '#ff9900',
+      color: '#fff1a6',
+      emissive: '#ff9d00',
       emissiveIntensity: 4.5,
       roughness: 0.1,
     });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      const r = headSize * 0.47;
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.30, 5), goldMat);
-      spire.position.set(Math.cos(a) * r, headSize + 0.28, Math.sin(a) * r);
+      const r = headSize * 0.49;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.34, 4), goldMat);
+      spire.position.set(Math.cos(a) * r, headSize + 0.30, Math.sin(a) * r);
       head.add(spire);
-      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), flameMat);
-      flame.scale.set(0.7, 1.5, 0.7);
-      flame.position.set(Math.cos(a) * r, headSize + 0.48, Math.sin(a) * r);
+      const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.072, 0), flameMat);
+      flame.scale.set(0.68, 1.45, 0.68);
+      flame.position.set(Math.cos(a) * r, headSize + 0.52, Math.sin(a) * r);
       head.add(flame);
+      const fHalo = makeGlowSprite('#ffaa22', 0.38, 0.68);
+      fHalo.position.copy(flame.position);
+      head.add(fHalo);
       flames.push(flame);
+      flameHalos.push(fHalo);
     }
-    const cLight = new THREE.PointLight('#ffaa22', 2.4, 16);
-    cLight.position.set(0, headSize + 0.65, 0.3);
+    const cLight = new THREE.PointLight('#ffaa22', 2.4, 18);
+    cLight.position.set(0, headSize + 0.72, 0.3);
     head.add(cLight);
   } else {
-    // Chunky sculpted Roblox hair (crown + bangs + sides + back)
-    const cap = new THREE.Mesh(
-      new RoundedBoxGeometry(headSize + 0.12, 0.26, headSize + 0.14, 3, 0.09),
+    // Sculpted layered Roblox-Aura hair (NO boxy brick!)
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(headSize * 0.62, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
       hairMat
     );
-    cap.position.set(0, headSize - 0.04, -0.02);
-    cap.castShadow = true;
-    head.add(cap);
-    const backHair = new THREE.Mesh(
-      new RoundedBoxGeometry(headSize + 0.10, headSize * 0.72, 0.24, 3, 0.08),
-      hairMat
-    );
-    backHair.position.set(0, headSize * 0.48, -headSize * 0.44);
-    head.add(backHair);
-    for (let i = -2; i <= 2; i++) {
-      const bang = new THREE.Mesh(
-        new RoundedBoxGeometry(0.16, 0.16 + (i % 2 === 0 ? 0.05 : 0), 0.18, 2, 0.05),
-        hairMat
-      );
-      bang.position.set(i * 0.125, headSize - 0.12, headSize * 0.43);
-      bang.rotation.x = 0.28;
-      bang.rotation.z = i * -0.08;
-      head.add(bang);
+    dome.scale.set(1.06, 0.78, 1.06);
+    dome.position.set(0, headSize * 0.70, -0.02);
+    dome.castShadow = true;
+    head.add(dome);
+
+    // Swept parted side locks + flowing bangs fanning over forehead
+    const bangCfg = [
+      { x: -0.26, y: 0.62, z: 0.28, rz: 0.42, rx: 0.22, sx: 0.14, sy: 0.24 },
+      { x: -0.14, y: 0.66, z: 0.34, rz: 0.24, rx: 0.18, sx: 0.14, sy: 0.22 },
+      { x: 0.02, y: 0.68, z: 0.35, rz: -0.14, rx: 0.20, sx: 0.15, sy: 0.18 },
+      { x: 0.16, y: 0.65, z: 0.34, rz: -0.32, rx: 0.18, sx: 0.15, sy: 0.23 },
+      { x: 0.28, y: 0.60, z: 0.28, rz: -0.46, rx: 0.22, sx: 0.14, sy: 0.26 },
+    ];
+    for (const b of bangCfg) {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(b.sx * 0.72, b.sy * 1.4, 5), hairMat);
+      tuft.position.set(b.x, b.y, b.z);
+      tuft.rotation.set(Math.PI + b.rx, 0, b.rz);
+      head.add(tuft);
     }
+
+    // Back hair volume & temple sideburns
+    const back = new THREE.Mesh(new RoundedBoxGeometry(headSize + 0.08, headSize * 0.76, 0.24, 3, 0.10), hairMat);
+    back.position.set(0, headSize * 0.48, -headSize * 0.42);
+    head.add(back);
+    for (const sx of [-1, 1]) {
+      const lock = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.44, 5), hairMat);
+      lock.position.set(sx * (headSize * 0.49), headSize * 0.42, 0.08);
+      lock.rotation.set(Math.PI + 0.08, 0, sx * -0.18);
+      head.add(lock);
+    }
+
+    // Heroic swept crest tuft on top
+    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 6), hairMat);
+    crest.position.set(-0.08, headSize + 0.16, 0.04);
+    crest.rotation.set(-0.32, 0, 0.58);
+    head.add(crest);
+
     if (spec.id === 'mira') {
-      // twin bouncy pigtails
       for (const sx of [-1, 1]) {
-        const tail = new THREE.Mesh(
-          new RoundedBoxGeometry(0.22, 0.56, 0.22, 3, 0.09),
-          hairMat
-        );
-        tail.position.set(sx * (headSize * 0.58), headSize * 0.44, -0.14);
-        tail.rotation.z = sx * -0.22;
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.62, 6), hairMat);
+        tail.position.set(sx * (headSize * 0.62), headSize * 0.42, -0.14);
+        tail.rotation.set(Math.PI + 0.15, 0, sx * 0.30);
         head.add(tail);
       }
     }
@@ -729,12 +878,16 @@ export function buildRobloxRig(spec: RigSpec): RigHandles {
     faceCtx,
     faceTex,
     eyeGlowMat,
+    eyeHalos,
     flames,
+    flameHalos,
     orbs,
+    orbHalos,
     scarfTail,
     skinHex: spec.skin,
     browHex: spec.hair,
     isKing,
     blush: spec.id === 'mira',
+    irisHex,
   };
 }

@@ -1,5 +1,5 @@
 {
-  "id": "test_10s_glow_circle",
+  "id": "test_10s_glow_circle_r3",
   "title": "The Storm King's Circle",
   "kicker": "IN THIS TOWN",
   "duration": 10.0,
@@ -11,43 +11,25 @@
       "name": "Kai",
       "role": "hero",
       "voice": "am_puck",
-      "pitch": 1.36,
-      "speed": 1.25,
-      "scale": 1.0,
-      "sweater": "#2f6b3c",
-      "scarf": "#b82c2c",
-      "pants": "#5c4a32",
-      "boots": "#3c2818",
-      "hair": "#3e271b",
-      "skin": "#f0c8a8"
+      "pitch": 0.96,
+      "speed": 1.08,
+      "scale": 1.0
     },
     "king": {
       "name": "Storm King",
       "role": "giant",
       "voice": "am_onyx",
-      "pitch": 0.72,
+      "pitch": 0.70,
       "speed": 0.92,
-      "scale": 4.2,
-      "armor": "#2c2f44",
-      "robe": "#7a1d24",
-      "gold": "#f5b832",
-      "stone": "#64697a",
-      "skin": "#7c8090"
+      "scale": 3.85
     },
     "mira": {
       "name": "Mira",
       "role": "friend",
       "voice": "af_bella",
-      "pitch": 1.36,
-      "speed": 1.25,
-      "scale": 0.96,
-      "sweater": "#2a8c8f",
-      "scarf": "#7dd3fc",
-      "pants": "#263244",
-      "boots": "#1f2430",
-      "hair": "#4a3022",
-      "skin": "#f2cab0",
-      "orbs": "#22e3ff"
+      "pitch": 1.04,
+      "speed": 1.08,
+      "scale": 0.96
     }
   },
   "shots": [
@@ -58,11 +40,12 @@
       "camera": "topdown",
       "speaker": "narrator",
       "voice": "am_onyx",
-      "pitch": 1.0,
-      "speed": 1.25,
-      "text": "Stay inside the circle.",
-      "caption_pre": "Stay inside the",
+      "pitch": 0.94,
+      "speed": 1.12,
+      "text": "Stay in the circle.",
+      "caption_pre": "Stay in the",
       "caption_gold": "CIRCLE.",
+      "cap_pos": "bottom",
       "title_card": true,
       "kai_expr": "neutral",
       "king_expr": "smirk",
@@ -78,6 +61,7 @@
       "text": "Ten seconds. Don't blink.",
       "caption_pre": "Ten seconds.",
       "caption_gold": "DON'T BLINK.",
+      "cap_pos": "bottom",
       "kai_expr": "neutral",
       "king_expr": "angry",
       "mira_expr": "scared",
@@ -92,6 +76,7 @@
       "text": "Wait, just ten?",
       "caption_pre": "Wait... just",
       "caption_gold": "TEN?",
+      "cap_pos": "bottom",
       "kai_expr": "smirk",
       "king_expr": "angry",
       "mira_expr": "worried"
@@ -105,13 +90,16 @@
       "text": "Kneel!",
       "caption_pre": "",
       "caption_gold": "KNEEL!",
-      "kai_expr": "wow",
+      "cap_pos": "top",
+      "kai_expr": "smirk",
       "king_expr": "angry",
       "mira_expr": "scared",
       "flash": 4.78,
       "stomp": 4.78,
       "lightning": 4.80,
+      "wind_aura": true,
       "shake": 0.45,
+      "roll": -0.05,
       "sfx": "stomp"
     },
     {
@@ -123,40 +111,46 @@
       "text": "He didn't even move!",
       "caption_pre": "He didn't even",
       "caption_gold": "MOVE!",
+      "cap_pos": "top",
       "kai_expr": "smile",
       "king_expr": "shock",
-      "mira_expr": "wow"
+      "mira_expr": "wow",
+      "wind_aura": true
     },
     {
       "id": "s6_hero_rise",
       "start": 7.3,
-      "end": 8.7,
+      "end": 8.65,
       "camera": "kai_low",
       "speaker": "kai",
       "text": "Can I move now?",
       "caption_pre": "Can I",
       "caption_gold": "MOVE NOW?",
+      "cap_pos": "bottom",
       "kai_expr": "grin",
       "king_expr": "shock",
       "mira_expr": "smile",
       "foot_aura": true,
-      "sfx": "ignite"
+      "sfx": "vacuum"
     },
     {
       "id": "s7_shock",
-      "start": 8.7,
+      "start": 8.65,
       "end": 10.0,
       "camera": "wide_shock",
       "speaker": "king",
       "text": "Who are you?",
       "caption_pre": "Wait...",
       "caption_gold": "WHO?!",
+      "cap_pos": "bottom",
       "kai_expr": "grin",
       "king_expr": "shock",
       "mira_expr": "wow",
       "foot_aura": true,
-      "lightning": 8.95,
-      "sfx": "final_boom"
+      "manga_flash": 8.65,
+      "lightning": 8.88,
+      "roll": 0.04,
+      "sfx": "bass_drop"
     }
   ]
 }

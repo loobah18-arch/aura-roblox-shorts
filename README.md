@@ -1,33 +1,19 @@
 # Aura Roblox Shorts (`aura-roblox-shorts`)
 
-Free, cloud-only automated **"In This Town / Aura" 3D Roblox-style YouTube Shorts** studio.
+Free, cloud-only automated **"In This Town / Aura" 3D Roblox-style YouTube Shorts** factory built on **Engine A (Three.js + Remotion)**.
 
 - **Cost:** $0 (free GitHub Actions public repo, free Kokoro CPU voices, free Groq story writer with built-in fallback).
-- **Phone / PC rendering:** ZERO. Every frame is rendered in GitHub Actions CPU runners.
-- **Current stage:** **10-second side-by-side engine shootout** (uploads are **OFF** until you pick the winning engine and approve the look).
+- **Phone / PC rendering:** ZERO — every frame renders in GitHub Actions CPU runners.
+- **Engine decision (2026-12-21):** After the Round 2 shootout (run `50740839270`), **Engine A (Three.js + Remotion)** won (~2.5 min for 10 s at native sharp 1080×1920 vs ~13 min slowest worker at upscaled 540×960 for Blender). **Blender was ditched.**
+- **Reverse engineering:** Full `rea-video` (`VIDEO.md`) breakdown of all 3 attached Aura reels lives in [`docs/VIDEO.md`](docs/VIDEO.md) and [`STYLE_CARD.md`](STYLE_CARD.md).
+- **YouTube uploads:** Strictly **OFF** during visual polish; once approved, `daily_auto.yml` uploads **1 Public Short/day to `@woosclips`**.
 
-## Two engines tested on the exact same 10s story ("The Storm King's Circle")
-
-1. **Engine A — Three.js + Remotion** (`engine_threejs/`)
-   - Inspired by Drive Episode 4 Roblox Kit (`R1`–`R7` rules), `playlikemen/roblox-reels-skill` (MIT), and `laSenu/roblox-in-this-town` pacing rules.
-   - Procedural canvas knit/cable/denim/stone bump textures, sculpted hair chunks, glowing eyes/crown/cyan orbs/rune circle, ballistic stone debris, lightning bolt, 45° face key light + rim light, lip sync, Playfair Display serif outline captions.
-2. **Engine B — Blender 3D CPU (Cycles)** (`engine_blender/`)
-   - Inspired by `yuzhang-zhong/roblox-style-video` (MIT) and `CocajolaOffical/town-story-engine` (MIT).
-   - True 3D beveled Roblox R15-style characters, procedural Cycles PBR knit/stone bump shaders, real soft shadows + ambient occlusion + `FOG_GLOW` bloom, sculpted hair, glowing candle crown, rune pool, lightning flash, physics-baked debris rocks, lip sync, matching Playfair Display serif captions.
-
-Both engines share:
-- The **exact same `audio.wav`** built by `tools/make_audio.py` (Kokoro CPU + Drive Kit Roblox voice trick: pitch ×1.36 / speed ×1.25 for kid/friend, booming giant voice for Storm King, synced SFX, 2-pass −14.1 LUFS master).
-- The **exact same `timings.json` and `mouth_env.json`** so every cut, caption, and moving mouth matches frame-for-frame.
-
-## Workflows (all run in GitHub Actions)
-
-- **`engine_shootout.yml`** — Builds audio → renders 10 s on Three.js (6 parallel shards) AND 10 s on Blender Cycles CPU (6 parallel shards) → measures both → builds `side_by_side_10s.mp4` + `compare_sheet.jpg` (Refs vs Three.js vs Blender).
-- **`daily_auto.yml`** — Daily scheduled automation (1 Short/day, 35–45 s standalone talking stories). **Uploads stay strictly OFF** until `UPLOAD_ENABLED` repo variable is turned ON after approval.
-- **`yt_auth.yml`** — One-time YouTube login helper when you're ready to connect `@woosclips`.
-
-## Style method (from your 57 MB tutorial)
-1. 3×3 contact sheet from your 3 attached Aura reels → `docs/reference_contact_sheet.jpg`
-2. Locked look targets → `STYLE_CARD.md`
-3. 10-second side-by-side test first → no full automation until the look passes
-4. Code-driven physics + real voice-driven timing
-5. Round-by-round visual comparison against the references
+## Structure
+- `docs/VIDEO.md` — `rea-video` shot-by-shot measurements (cuts, hex palettes, audio drop formula, caption rules).
+- `engine_threejs/` — Three.js + Remotion 3D engine (sculpted Aura rigs, additive glow halos, wind streaks, thick lightning, B&W manga impact flash, dynamic captions).
+- `tools/make_audio.py` — Free Kokoro CPU dialogue + silence-vacuum → heavy bass/phonk drop + synced SFX + −14.1 LUFS master.
+- `tools/measure_video.py` — Honest resolution/fps/LUFS/brightness/saturation checker.
+- `tools/story_writer.py` — Free Groq daily 35–45 s story writer (+ built-in fallback).
+- `tools/youtube_upload.py` — `@woosclips` uploader (gated OFF behind `UPLOAD_ENABLED`).
+- `.github/workflows/render_threejs.yml` — Fast 6-shard native 1080×1920 cloud render + contact sheet + comparison vs Round 2.
+- `.github/workflows/daily_auto.yml` — Dormant daily automation skeleton until approved.

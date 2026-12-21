@@ -1,0 +1,141 @@
+name: Render Engine A (Three.js + Remotion)
+
+on:
+  workflow_dispatch:
+    inputs:
+      story_file:
+        description: "Story JSON path under repo"
+        required: false
+        default: "story/test_10s.json"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-threejs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audio:
+    name: Build Kokoro audio (Aura bass-drop mix)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg & Kokoro CPU
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+          pip install -q 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
+          pip install -q 'kokoro>=0.9.4,<1.0' 'transformers>=4.48,<5.0' soundfile numpy
+      - name: Generate soundtrack + lip-sync timings
+        env:
+          STORY: ${{ github.event.inputs.story_file || 'story/test_10s.json' }}
+        run: |
+          mkdir -p work
+          python3 tools/make_audio.py --story "$STORY" --out-dir work
+          ls -lh work/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio-pack
+          path: work/
+          retention-days: 7
+          if-no-files-found: error
+
+  render_shard:
+    name: Three.js shard ${{ matrix.shard }}
+    needs: audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: audio-pack
+          path: work/
+      - name: Copy shared timings into Remotion app
+        run: cp work/timings.json engine_threejs/src/timings.json
+      - name: Install Three.js + Remotion dependencies
+        working-directory: engine_threejs
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq \
+            libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
+            libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+            libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libgl1 || true
+          npm install --no-audit --no-fund
+          npx remotion browser ensure
+      - name: Render shard frames (${{ matrix.shard }}/6)
+        working-directory: engine_threejs
+        env:
+          REMOTION_GL: swangle
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p shards
+          TOTAL=$(python3 -c "import json; print(json.load(open('src/timings.json'))['total_frames'])")
+          CHUNK=$(( (TOTAL + 5) / 6 ))
+          START=$(( SHARD * CHUNK ))
+          END=$(( START + CHUNK - 1 ))
+          if [ "$END" -ge "$TOTAL" ]; then END=$(( TOTAL - 1 )); fi
+          echo "Three.js shard $SHARD: frames ${START}-${END} of $TOTAL"
+          npx remotion render src/index.ts AuraRoblox "shards/part_$(printf '%02d' "$SHARD").mp4" \
+            --frames="${START}-${END}" --concurrency=2 --gl=swangle --codec=h264 --crf=18 --muted
+          ls -lh shards/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: threejs-shard-${{ matrix.shard }}
+          path: engine_threejs/shards/part_*.mp4
+          retention-days: 3
+          if-no-files-found: error
+
+  stitch:
+    name: Stitch, measure & build contact sheet
+    needs: [audio, render_shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg, numpy & pillow
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q numpy pillow
+      - uses: actions/download-artifact@v4
+        with:
+          name: audio-pack
+          path: work/
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: threejs-shard-*
+          merge-multiple: true
+          path: shards/
+      - name: Concat shards, mux -14.1 LUFS audio & build sheet
+        run: |
+          mkdir -p out
+          ls -1 shards/part_*.mp4 | sort | awk '{print "file \x27"$0"\x27"}' > concat.txt
+          ffmpeg -y -v error -f concat -safe 0 -i concat.txt -i work/audio.wav \
+            -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -r 30 \
+            -c:a aac -b:a 192k -ar 44100 -shortest -movflags +faststart \
+            out/aura_r3_10s.mp4
+          python3 tools/measure_video.py out/aura_r3_10s.mp4 --label "Engine A Round 3 (Three.js + rea-video)" --out out/stats.json
+          ffmpeg -y -v error -i out/aura_r3_10s.mp4 -vf "fps=1,scale=270:480,tile=5x2:padding=4:margin=4" -frames:v 1 out/contact_sheet.jpg
+          # Also grab exact climax manga-flash frame at 8.72s!
+          ffmpeg -y -v error -ss 8.72 -i out/aura_r3_10s.mp4 -frames:v 1 -vf "scale=540:960" out/manga_beat.jpg
+          ls -lh out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aura-threejs-r3
+          path: out/
+          retention-days: 14
+          if-no-files-found: error
