@@ -1,0 +1,155 @@
+name: Render Zelva Never-Blink Gate
+
+on:
+  push:
+    branches:
+      - feat/zelva-never-blink
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-zelva-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audio:
+    name: Build Kokoro voices + Zelva 48kHz audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg, scipy, Kokoro CPU
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+          pip install -q 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
+          pip install -q 'kokoro>=0.9.4,<1.0' 'transformers>=4.48,<5.0' soundfile numpy scipy
+      - name: Build Never-Blink Gate soundtrack (Zelva dsp/instruments/sfx_gen + Kokoro)
+        run: |
+          mkdir -p work
+          python3 zelva/audio/build_never_blink.py --story story/zelva/never_blink.json --out-dir work
+          ffmpeg -y -v error -i work/audio.wav -b:a 128k work/audio.mp3
+          ls -lh work/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zelva-audio-pack
+          path: work/
+          retention-days: 7
+          if-no-files-found: error
+
+  render_shard:
+    name: Zelva shard ${{ matrix.shard }}
+    needs: audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: zelva-audio-pack
+          path: work/
+      - name: Install Zelva Three.js + Postprocessing + Remotion deps
+        working-directory: zelva
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq \
+            libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
+            libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+            libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libgl1 || true
+          npm install --legacy-peer-deps --no-audit --no-fund
+          if [ "${{ matrix.shard }}" = "0" ]; then npx tsc --noEmit; fi
+          npx remotion browser ensure
+      - name: Render shard frames (${{ matrix.shard }}/10)
+        working-directory: zelva
+        env:
+          REMOTION_GL: swangle
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p shards
+          TOTAL=1144
+          CHUNK=$(( (TOTAL + 9) / 10 ))
+          START=$(( SHARD * CHUNK ))
+          END=$(( START + CHUNK - 1 ))
+          if [ "$END" -ge "$TOTAL" ]; then END=$(( TOTAL - 1 )); fi
+          if [ "$START" -ge "$TOTAL" ]; then
+            echo "Shard $SHARD empty (TOTAL=$TOTAL)"
+            exit 0
+          fi
+          echo "Zelva shard $SHARD: frames ${START}-${END} of $TOTAL"
+          npx remotion render src/index.ts ZelvaNeverBlink "shards/part_$(printf '%02d' "$SHARD").mp4" \
+            --frames="${START}-${END}" --concurrency=2 --gl=swangle --codec=h264 --crf=18 --muted
+          ls -lh shards/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zelva-shard-${{ matrix.shard }}
+          path: zelva/shards/part_*.mp4
+          retention-days: 3
+          if-no-files-found: ignore
+
+  stitch:
+    name: Stitch, run short_qa.py & build preview pack
+    needs: [audio, render_shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg, numpy & pillow
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q numpy pillow
+      - uses: actions/download-artifact@v4
+        with:
+          name: zelva-audio-pack
+          path: work/
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: zelva-shard-*
+          merge-multiple: true
+          path: shards/
+      - name: Concat, mux 48kHz audio, run Zelva short_qa.py & measure_video.py
+        run: |
+          mkdir -p out_mp4 out_preview qa
+          ls -1 shards/part_*.mp4 | sort | awk '{print "file \x27"$0"\x27"}' > concat.txt
+          ffmpeg -y -v error -f concat -safe 0 -i concat.txt -i work/audio.wav \
+            -map 0:v:0 -map 1:a:0 \
+            -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -r 30 \
+            -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart \
+            out_mp4/zelva_never_blink.mp4
+          python3 tools/measure_video.py out_mp4/zelva_never_blink.mp4 --label "Zelva Never-Blink Gate (38.12s)" --out out_preview/stats.json
+          python3 zelva/scripts/short_qa.py out_mp4/zelva_never_blink.mp4 qa work/shots_qa.json
+          cp qa/report.md out_preview/qa_report.md
+          cp work/cues.md out_preview/cues.md
+          cp work/timings.json out_preview/timings.json
+          cp work/audio.mp3 out_preview/audio.mp3
+          # 4x4 full-story contact sheet
+          ffmpeg -y -v error -i out_mp4/zelva_never_blink.mp4 -vf "fps=0.42,scale=270:480,tile=4x4:padding=4:margin=4" -frames:v 1 out_preview/contact_sheet.jpg
+          # Manga flash frame (s12: 27.55s) + shadow reveal wide frame (s13: 28.4s) + golden stomp frame (s5: 10.65s)
+          ffmpeg -y -v error -ss 27.55 -i out_mp4/zelva_never_blink.mp4 -frames:v 1 -vf "scale=540:960" out_preview/blink_flash.jpg
+          ffmpeg -y -v error -ss 28.40 -i out_mp4/zelva_never_blink.mp4 -frames:v 1 -vf "scale=540:960" out_preview/shadow_reveal.jpg
+          ffmpeg -y -v error -ss 10.65 -i out_mp4/zelva_never_blink.mp4 -frames:v 1 -vf "scale=540:960" out_preview/stomp_golden.jpg
+          ls -lh out_mp4/ out_preview/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zelva-preview-pack
+          path: out_preview/
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zelva-never-blink-mp4
+          path: out_mp4/
+          retention-days: 14
+          if-no-files-found: error
