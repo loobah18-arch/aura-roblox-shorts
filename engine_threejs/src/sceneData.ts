@@ -7,6 +7,7 @@ export type ShotSpec = {
   text: string;
   caption_pre: string;
   caption_gold: string;
+  cap_pos?: 'top' | 'bottom';
   title_card?: boolean;
   kai_expr: string;
   king_expr: string;
@@ -14,8 +15,11 @@ export type ShotSpec = {
   flash?: number;
   stomp?: number;
   lightning?: number;
-  shake?: number;
+  wind_aura?: boolean;
   foot_aura?: boolean;
+  manga_flash?: number;
+  shake?: number;
+  roll?: number;
 };
 
 export type TimingsData = {
@@ -23,6 +27,7 @@ export type TimingsData = {
     id: string;
     title: string;
     kicker: string;
+    theme?: string;
     duration: number;
     fps: number;
     width: number;

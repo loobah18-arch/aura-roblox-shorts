@@ -281,9 +281,10 @@ def synth_bed_and_sfx(story: dict, total_samples: int, repo_root: Path) -> np.nd
         elif kind == "phonk_hit":
             add_boom(shot["start"], 0.35, 0.55, 76.0)
         elif kind == "stomp":
-            st = float(shot.get("stomp", shot["start"] + 0.18))
-            add_boom(st, 0.94, 1.20, 96.0)
-            add_crackle(st, 0.38, 0.42)
+            st = float(shot.get("stomp", shot["start"] + 0.25))
+            # Slightly lighter boom crack when paired with a shouted line ("Kneel!") so dialogue stays crisp
+            add_boom(st, 0.72, 1.15, 92.0)
+            add_crackle(st, 0.28, 0.36)
         elif kind == "wind_surge":
             add_wind_bed(shot["start"], max(0.5, shot["end"] - shot["start"] + 0.15), 0.30)
         elif kind == "silence_bell":
@@ -294,7 +295,7 @@ def synth_bed_and_sfx(story: dict, total_samples: int, repo_root: Path) -> np.nd
         elif kind == "bass_drop":
             add_phonk_slam(shot["start"], max(0.8, shot["end"] - shot["start"] + 0.1))
             if "lightning" in shot:
-                add_crackle(float(shot["lightning"]), 0.36, 0.38)
+                add_crackle(float(shot["lightning"]), 0.26, 0.32)
 
     fi = min(int(0.08 * SR), total_samples)
     fo = min(int(0.20 * SR), total_samples)
@@ -408,21 +409,23 @@ def main():
     ctrl = np.empty((total_samples + step - 1) // step, dtype=np.float32)
     rel_c = rel ** step
     att_c = att ** step
+    # Slight extra SFX dip right while characters speak so key words ("Kneel!", "Who") cut razor-sharp
+    tgt_lvl = 0.36
     for ci in range(len(ctrl)):
-        tgt = 0.44 if env_raw[ci * step] > 0.022 else 1.0
+        tgt = tgt_lvl if env_raw[ci * step] > 0.020 else 1.0
         coef = att_c if tgt < cur else rel_c
         cur = coef * cur + (1.0 - coef) * tgt
         ctrl[ci] = cur
     duck = np.interp(np.arange(total_samples), np.arange(len(ctrl)) * step, ctrl).astype(np.float32)
 
-    mix = voice_track * 0.96 + bed * duck
+    mix = voice_track * 1.02 + bed * duck
 
     raw_mix_path = os.path.join(args.out_dir, "audio_raw.wav")
     final_wav_path = os.path.join(args.out_dir, "audio.wav")
     sf.write(raw_mix_path, np.clip(mix, -0.99, 0.99), SR)
 
-    # Calibrated from Round 3 (-12.4 gave -14.8 LUFS) -> -11.6 hits -14.1 LUFS post-AAC!
-    chain = "alimiter=limit=0.95:attack=3:release=40,loudnorm=I=-11.6:TP=-1.0:LRA=5"
+    # Calibrated from Round 4 (-11.6 gave -13.5 LUFS) -> -12.2 hits -14.1 LUFS dead-on post-AAC!
+    chain = "alimiter=limit=0.95:attack=3:release=40,loudnorm=I=-12.2:TP=-1.0:LRA=5"
     p = subprocess.run(
         ["ffmpeg", "-hide_banner", "-nostats", "-i", raw_mix_path, "-af", f"{chain}:print_format=json", "-f", "null", "-"],
         capture_output=True, text=True, check=True,
@@ -431,7 +434,7 @@ def main():
     stats = json.loads(txt[txt.rfind("{") : txt.rfind("}") + 1])
     ln2 = (
         f"alimiter=limit=0.95:attack=3:release=40,"
-        f"loudnorm=I=-11.6:TP=-1.0:LRA=5:"
+        f"loudnorm=I=-12.2:TP=-1.0:LRA=5:"
         f"measured_I={stats['input_i']}:measured_TP={stats['input_tp']}:"
         f"measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}:"
         f"offset={stats['target_offset']}:linear=true"

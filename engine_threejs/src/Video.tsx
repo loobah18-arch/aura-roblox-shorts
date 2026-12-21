@@ -5,7 +5,7 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import timingsRaw from './timings.json';
 import { buildRobloxRig, paintFace, RigHandles } from './robloxRig';
-import { buildArenaWorld } from './world';
+import { buildArenaWorld, getWorldTheme } from './world';
 import { clamp, lerp, smooth, TimingsData } from './sceneData';
 
 type AuraShot = {
@@ -54,8 +54,9 @@ const AuraScene: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => 
   const shot = getShot(t);
   const st = clamp((t - shot.start) / Math.max(0.01, shot.end - shot.start), 0, 1);
 
+  const theme = getWorldTheme(timings.story.theme);
   const bundle = useMemo(() => {
-    const world = buildArenaWorld();
+    const world = buildArenaWorld(timings.story.theme);
     const kai = buildRobloxRig({
       id: 'kai',
       scale: 1.0,
@@ -298,8 +299,8 @@ const AuraScene: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => 
 
   return (
     <>
-      <color attach="background" args={['#0c0c24']} />
-      <fog attach="fog" args={['#111330', 14, 60]} />
+      <color attach="background" args={[theme.bg]} />
+      <fog attach="fog" args={[theme.fog, 14, 60]} />
 
       <hemisphereLight args={['#6e94ff', '#4b241c', 1.25 + lf * 1.4]} />
       <directionalLight
@@ -309,7 +310,7 @@ const AuraScene: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => 
         castShadow
         shadow-mapSize={[1024, 1024]}
       />
-      <directionalLight ref={rimLightRef} color="#5ab0ff" intensity={1.9 + lf * 1.3} />
+      <directionalLight ref={rimLightRef} color={theme.rim} intensity={1.9 + lf * 1.3} />
 
       <primitive object={bundle.world.group} />
       <primitive object={bundle.kai.group} />
@@ -331,7 +332,7 @@ export const AuraVideo: React.FC = () => {
       : 0;
 
   // Signature Aura B&W manga impact panel beat (radial speed lines + selective-color text OUTSIDE filter!)
-  const isManga = typeof shot.manga_flash === 'number' && t >= shot.manga_flash && t < shot.manga_flash + 0.30;
+  const isManga = typeof shot.manga_flash === 'number' && t >= shot.manga_flash && t < shot.manga_flash + 0.34;
   const capTop = shot.cap_pos === 'top';
 
   const speedLines = useMemo(() => {

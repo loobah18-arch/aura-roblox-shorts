@@ -3,14 +3,17 @@ name: Render Engine A (Three.js + Remotion)
 on:
   workflow_dispatch:
     inputs:
-      story_file:
-        description: "Story JSON path under repo"
+      story_mode:
+        description: "new_full = brand-new complete 35-42s story every run | test_10s = quick 10s check"
         required: false
-        default: "story/test_10s.json"
-        type: string
+        default: "new_full"
+        type: choice
+        options:
+          - new_full
+          - test_10s
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: render-threejs-${{ github.ref }}
@@ -18,7 +21,7 @@ concurrency:
 
 jobs:
   audio:
-    name: Build Kokoro audio (Aura bass-drop mix)
+    name: Write new story & build Kokoro audio
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -31,12 +34,32 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
           pip install -q 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
           pip install -q 'kokoro>=0.9.4,<1.0' 'transformers>=4.48,<5.0' soundfile numpy
-      - name: Generate soundtrack + lip-sync timings
+      - name: Pick/write story (brand-new complete 35-42s story in new_full mode)
         env:
-          STORY: ${{ github.event.inputs.story_file || 'story/test_10s.json' }}
+          MODE: ${{ github.event.inputs.story_mode || 'new_full' }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           mkdir -p work
-          python3 tools/make_audio.py --story "$STORY" --out-dir work
+          if [ "$MODE" = "test_10s" ]; then
+            cp story/test_10s.json work/story.json
+          else
+            python3 tools/story_writer.py --out work/story.json --history story/used_stories.json
+          fi
+          cat work/story.json | head -n 30
+      - name: Record used story so future runs never repeat
+        if: (github.event.inputs.story_mode || 'new_full') == 'new_full'
+        run: |
+          if ! git diff --quiet story/used_stories.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add story/used_stories.json
+            TITLE=$(python3 -c "import json; print(json.load(open('work/story.json'))['title'])")
+            git commit -m "Log generated story: $TITLE [skip ci]"
+            git push || echo "Non-fatal push conflict"
+          fi
+      - name: Generate soundtrack + lip-sync timings
+        run: |
+          python3 tools/make_audio.py --story work/story.json --out-dir work
           ls -lh work/
       - uses: actions/upload-artifact@v4
         with:
@@ -49,11 +72,11 @@ jobs:
     name: Three.js shard ${{ matrix.shard }}
     needs: audio
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -74,7 +97,7 @@ jobs:
             libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libgl1 || true
           npm install --no-audit --no-fund
           npx remotion browser ensure
-      - name: Render shard frames (${{ matrix.shard }}/6)
+      - name: Render shard frames (${{ matrix.shard }}/10)
         working-directory: engine_threejs
         env:
           REMOTION_GL: swangle
@@ -82,10 +105,14 @@ jobs:
         run: |
           mkdir -p shards
           TOTAL=$(python3 -c "import json; print(json.load(open('src/timings.json'))['total_frames'])")
-          CHUNK=$(( (TOTAL + 5) / 6 ))
+          CHUNK=$(( (TOTAL + 9) / 10 ))
           START=$(( SHARD * CHUNK ))
           END=$(( START + CHUNK - 1 ))
           if [ "$END" -ge "$TOTAL" ]; then END=$(( TOTAL - 1 )); fi
+          if [ "$START" -ge "$TOTAL" ]; then
+            echo "Shard $SHARD empty (TOTAL=$TOTAL)"
+            exit 0
+          fi
           echo "Three.js shard $SHARD: frames ${START}-${END} of $TOTAL"
           npx remotion render src/index.ts AuraRoblox "shards/part_$(printf '%02d' "$SHARD").mp4" \
             --frames="${START}-${END}" --concurrency=2 --gl=swangle --codec=h264 --crf=18 --muted
@@ -95,13 +122,13 @@ jobs:
           name: threejs-shard-${{ matrix.shard }}
           path: engine_threejs/shards/part_*.mp4
           retention-days: 3
-          if-no-files-found: error
+          if-no-files-found: ignore
 
   stitch:
-    name: Stitch, measure & build contact sheet
+    name: Stitch, measure & build full-story sheet
     needs: [audio, render_shard]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -123,19 +150,25 @@ jobs:
       - name: Concat shards, mux -14.1 LUFS audio & build sheet
         run: |
           mkdir -p out
+          cp work/story.json out/story.json
+          SLUG=$(python3 -c "import json; print(json.load(open('work/story.json'))['id'])")
+          TITLE=$(python3 -c "import json; print(json.load(open('work/story.json'))['title'])")
+          DUR=$(python3 -c "import json; print(json.load(open('work/timings.json'))['duration'])")
           ls -1 shards/part_*.mp4 | sort | awk '{print "file \x27"$0"\x27"}' > concat.txt
           ffmpeg -y -v error -f concat -safe 0 -i concat.txt -i work/audio.wav \
             -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -r 30 \
             -c:a aac -b:a 192k -ar 44100 -shortest -movflags +faststart \
-            out/aura_r4_10s.mp4
-          python3 tools/measure_video.py out/aura_r4_10s.mp4 --label "Engine A Round 4 (Three.js + real rea-video stems)" --out out/stats.json
-          ffmpeg -y -v error -i out/aura_r4_10s.mp4 -vf "fps=1,scale=270:480,tile=5x2:padding=4:margin=4" -frames:v 1 out/contact_sheet.jpg
-          MANGA_T=$(python3 -c "import json; shots=json.load(open('work/timings.json'))['story']['shots']; m=[s['manga_flash'] for s in shots if 'manga_flash' in s]; print(round(m[0]+0.12,2) if m else 8.68)")
-          ffmpeg -y -v error -ss "$MANGA_T" -i out/aura_r4_10s.mp4 -frames:v 1 -vf "scale=540:960" out/manga_beat.jpg
+            "out/${SLUG}.mp4"
+          python3 tools/measure_video.py "out/${SLUG}.mp4" --label "$TITLE (${DUR}s)" --out out/stats.json
+          # Build evenly spaced 4x4 full-story contact sheet (16 frames across whole episode!)
+          SHEET_FPS=$(python3 -c "d=float('${DUR}'); print(round(16.0/max(d,1.0), 4))")
+          ffmpeg -y -v error -i "out/${SLUG}.mp4" -vf "fps=${SHEET_FPS},scale=270:480,tile=4x4:padding=4:margin=4" -frames:v 1 out/contact_sheet.jpg
+          MANGA_T=$(python3 -c "import json; shots=json.load(open('work/timings.json'))['story']['shots']; m=[s['manga_flash'] for s in shots if 'manga_flash' in s]; print(round(m[0]+0.14,2) if m else 10.0)")
+          ffmpeg -y -v error -ss "$MANGA_T" -i "out/${SLUG}.mp4" -frames:v 1 -vf "scale=540:960" out/manga_beat.jpg
           ls -lh out/
       - uses: actions/upload-artifact@v4
         with:
-          name: aura-threejs-r4
+          name: aura-full-episode
           path: out/
           retention-days: 14
           if-no-files-found: error

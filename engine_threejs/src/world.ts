@@ -92,20 +92,98 @@ function makeLightningBolt(points: [number, number, number][], glowColor: string
   return grp;
 }
 
-export function buildArenaWorld(): WorldHandles {
+export type WorldTheme = {
+  skyStops: [string, string, string, string, string];
+  bg: string;
+  fog: string;
+  rim: string;
+  floorHex: string;
+  pillarHex: string;
+  lanternEmissive: string;
+  ringColor: string;
+  auraColor: string;
+  boltA: string;
+  boltB: string;
+  emberColor: string;
+};
+
+export const WORLD_THEMES: Record<string, WorldTheme> = {
+  arena_gold: {
+    skyStops: ['#07091a', '#0c1842', '#28133c', '#6d2d24', '#120c14'],
+    bg: '#0c0c24',
+    fog: '#111330',
+    rim: '#5ab0ff',
+    floorHex: '#323850',
+    pillarHex: '#363b54',
+    lanternEmissive: '#ff9d1c',
+    ringColor: '#ffaa11',
+    auraColor: '#ffaa22',
+    boltA: '#55b8ff',
+    boltB: '#ffc947',
+    emberColor: '#ffd06a',
+  },
+  eclipse_violet: {
+    skyStops: ['#080614', '#1a0e3d', '#3a145c', '#5e1a44', '#0e0818'],
+    bg: '#0c0820',
+    fog: '#181034',
+    rim: '#b07cff',
+    floorHex: '#2f2c4a',
+    pillarHex: '#362f52',
+    lanternEmissive: '#c06bff',
+    ringColor: '#b76dff',
+    auraColor: '#c084ff',
+    boltA: '#c084ff',
+    boltB: '#ffd166',
+    emberColor: '#d9a4ff',
+  },
+  storm_crimson: {
+    skyStops: ['#0c060c', '#260b1c', '#4a1026', '#7d2024', '#12080a'],
+    bg: '#140812',
+    fog: '#260e1a',
+    rim: '#ff667a',
+    floorHex: '#352b38',
+    pillarHex: '#3e2d3b',
+    lanternEmissive: '#ff4d3d',
+    ringColor: '#ff5242',
+    auraColor: '#ff6b42',
+    boltA: '#ff6b6b',
+    boltB: '#ffcf5c',
+    emberColor: '#ff8a6b',
+  },
+  ocean_cobalt: {
+    skyStops: ['#040c1f', '#0c2b66', '#0c3c84', '#1b649c', '#081426'],
+    bg: '#071630',
+    fog: '#0c2248',
+    rim: '#4ce0ff',
+    floorHex: '#273a58',
+    pillarHex: '#293c5e',
+    lanternEmissive: '#2bdfff',
+    ringColor: '#36dcff',
+    auraColor: '#36e4ff',
+    boltA: '#66f0ff',
+    boltB: '#ffd966',
+    emberColor: '#88efff',
+  },
+};
+
+export function getWorldTheme(name?: string): WorldTheme {
+  return WORLD_THEMES[name || 'arena_gold'] || WORLD_THEMES.arena_gold;
+}
+
+export function buildArenaWorld(themeName?: string): WorldHandles {
+  const thm = getWorldTheme(themeName);
   const group = new THREE.Group();
 
-  // Measured V2 Aura palette: deep midnight indigo #0c0c24 -> cobalt #0c2454 -> crimson shadow #240c24 -> warm ember
   const skyCanvas = document.createElement('canvas');
   skyCanvas.width = 64;
   skyCanvas.height = 256;
   const sg = skyCanvas.getContext('2d')!;
   const grad = sg.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#07091a');
-  grad.addColorStop(0.45, '#0c1842');
-  grad.addColorStop(0.76, '#28133c');
-  grad.addColorStop(0.92, '#6d2d24');
-  grad.addColorStop(1.0, '#120c14');
+  grad.addColorStop(0.0, thm.skyStops[0]);
+  grad.addColorStop(0.45, thm.skyStops[1]);
+  grad.addColorStop(0.76, thm.skyStops[2]);
+  grad.addColorStop(0.92, thm.skyStops[3]);
+  grad.addColorStop(1.0, thm.skyStops[4]);
   sg.fillStyle = grad;
   sg.fillRect(0, 0, 64, 256);
   const skyTex = new THREE.CanvasTexture(skyCanvas);
@@ -142,17 +220,17 @@ export function buildArenaWorld(): WorldHandles {
   );
 
   // Wet/carved cobblestone arena floor
-  const floorMat = fabricMat('#323850', 'cobble', { rep: 14, bump: 0.085, rough: 0.46, metal: 0.12 });
+  const floorMat = fabricMat(thm.floorHex, 'cobble', { rep: 14, bump: 0.085, rough: 0.46, metal: 0.12 });
   const floor = new THREE.Mesh(new THREE.CylinderGeometry(36, 36, 0.4, 48), floorMat);
   floor.position.set(0, -0.2, 0);
   floor.receiveShadow = true;
   group.add(floor);
 
   // Colossal stone coliseum arches + glowing lantern halos
-  const pillarMat = fabricMat('#363b54', 'stone', { rep: 3, bump: 0.075, rough: 0.72 });
+  const pillarMat = fabricMat(thm.pillarHex, 'stone', { rep: 3, bump: 0.075, rough: 0.72 });
   const lanternMat = new THREE.MeshStandardMaterial({
     color: '#ffe599',
-    emissive: '#ff9d1c',
+    emissive: thm.lanternEmissive,
     emissiveIntensity: 3.4,
     roughness: 0.15,
   });
@@ -175,17 +253,17 @@ export function buildArenaWorld(): WorldHandles {
     const lampPos = new THREE.Vector3(Math.cos(a) * (r - 1.3), 4.6, Math.sin(a) * (r - 1.3));
     const lamp = new THREE.Mesh(new RoundedBoxGeometry(0.55, 0.75, 0.55, 2, 0.12), lanternMat);
     lamp.position.copy(lampPos);
-    const lHalo = makeGlowSprite('#ffaa33', 2.4, 0.42);
+    const lHalo = makeGlowSprite(thm.lanternEmissive, 2.4, 0.42);
     lHalo.position.copy(lampPos);
     group.add(lamp, lHalo);
   }
 
-  // Glowing golden rune circle + radial additive pool
+  // Glowing rune circle + radial additive pool
   const runeRing = new THREE.Group();
   runeRing.position.set(0, 0.03, 0);
   const glowGold = new THREE.MeshStandardMaterial({
-    color: '#ffe588',
-    emissive: '#ffaa11',
+    color: '#fff0be',
+    emissive: thm.ringColor,
     emissiveIntensity: 3.8,
     roughness: 0.1,
     side: THREE.DoubleSide,
@@ -197,7 +275,7 @@ export function buildArenaWorld(): WorldHandles {
   const outerGlow = new THREE.Mesh(
     new THREE.RingGeometry(1.55, 2.28, 64),
     new THREE.MeshBasicMaterial({
-      color: '#ffaa22',
+      color: thm.auraColor,
       transparent: true,
       opacity: 0.34,
       blending: THREE.AdditiveBlending,
@@ -218,7 +296,7 @@ export function buildArenaWorld(): WorldHandles {
   }
   group.add(runeRing);
 
-  const circleLight = new THREE.PointLight('#ffaa33', 5.2, 12);
+  const circleLight = new THREE.PointLight(thm.auraColor, 5.2, 12);
   circleLight.position.set(0, 0.72, 0);
   group.add(circleLight);
 
@@ -229,7 +307,7 @@ export function buildArenaWorld(): WorldHandles {
     const fis = new THREE.Mesh(
       new THREE.PlaneGeometry(0.16, 4.4),
       new THREE.MeshBasicMaterial({
-        color: '#ffaa33',
+        color: thm.auraColor,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -271,7 +349,7 @@ export function buildArenaWorld(): WorldHandles {
   const kaiAura = new THREE.Mesh(
     new THREE.RingGeometry(0.55, 1.25, 40),
     new THREE.MeshBasicMaterial({
-      color: '#ffaa22',
+      color: thm.auraColor,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -286,9 +364,9 @@ export function buildArenaWorld(): WorldHandles {
   const auraRings: THREE.Mesh[] = [];
   for (let i = 0; i < 2; i++) {
     const rg = new THREE.Mesh(
-      new THREE.TorusGeometry(0.88 + i * 0.25, 0.045, 8, 40),
+      new THREE.TorusGeometry(0.76 + i * 0.22, 0.032, 8, 40),
       new THREE.MeshBasicMaterial({
-        color: i === 0 ? '#ffd866' : '#ff9922',
+        color: i === 0 ? '#fff0bd' : thm.auraColor,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -296,18 +374,18 @@ export function buildArenaWorld(): WorldHandles {
       })
     );
     rg.rotation.x = Math.PI / 2;
-    rg.position.set(0, 0.25 + i * 0.85, 0);
+    rg.position.set(0, 0.14 + i * 0.42, 0);
     group.add(rg);
     auraRings.push(rg);
   }
 
-  const auraFlare = makeGlowSprite('#ffaa33', 2.8, 0.0);
-  auraFlare.position.set(0, 0.45, 0.25);
+  const auraFlare = makeGlowSprite(thm.auraColor, 2.5, 0.0);
+  auraFlare.position.set(0, 0.38, 0.25);
   group.add(auraFlare);
 
-  const beamTex = makeVerticalFadeTex('#ffaa22', '#ff8811', 0.55);
+  const beamTex = makeVerticalFadeTex(thm.auraColor, thm.ringColor, 0.42);
   const auraBeam = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.15, 0.85, 3.8, 28, 1, true),
+    new THREE.CylinderGeometry(1.05, 0.78, 3.0, 28, 1, true),
     new THREE.MeshBasicMaterial({
       map: beamTex,
       transparent: true,
@@ -317,7 +395,7 @@ export function buildArenaWorld(): WorldHandles {
       side: THREE.DoubleSide,
     })
   );
-  auraBeam.position.set(0, 1.9, 0);
+  auraBeam.position.set(0, 1.5, 0);
   group.add(auraBeam);
 
   // 36 spinning ballistic rock debris slabs
@@ -339,7 +417,7 @@ export function buildArenaWorld(): WorldHandles {
       [-3.6, 7.5, -12.5],
       [-5.1, 2.0, -12],
     ],
-    '#55b8ff'
+    thm.boltA
   );
   const lightningB = makeLightningBolt(
     [
@@ -349,11 +427,11 @@ export function buildArenaWorld(): WorldHandles {
       [3.4, 8.0, -12.5],
       [4.9, 2.0, -12],
     ],
-    '#ffc947'
+    thm.boltB
   );
   group.add(lightningA, lightningB);
 
-  // Soft circular rising golden embers (NO ugly square WebGL dots!)
+  // Soft circular rising embers (NO ugly square WebGL dots!)
   const dotTex = makeSoftDotTex();
   const emberCount = 130;
   const emberBase = new Float32Array(emberCount * 3);
@@ -369,7 +447,7 @@ export function buildArenaWorld(): WorldHandles {
     emberGeo,
     new THREE.PointsMaterial({
       map: dotTex,
-      color: '#ffd06a',
+      color: thm.emberColor,
       size: 0.22,
       transparent: true,
       opacity: 0.9,
@@ -426,10 +504,11 @@ export function buildArenaWorld(): WorldHandles {
       (auraFlare.material as THREE.SpriteMaterial).opacity = 0.72 + Math.sin(t * 14) * 0.14;
       bMat.opacity = 0.24 + Math.sin(t * 10) * 0.06;
       auraRings.forEach((rg, idx) => {
-        const ph = (t * 1.45 + idx * 0.5) % 1.0;
-        rg.position.y = 0.18 + ph * 2.15;
-        rg.scale.setScalar(0.85 + ph * 0.55);
-        (rg.material as THREE.MeshBasicMaterial).opacity = (1.0 - ph) * 0.75;
+        // Keep rising energy rings around boots/waist so no line crosses Kai's chin/chest in close-ups!
+        const ph = (t * 1.25 + idx * 0.5) % 1.0;
+        rg.position.y = 0.08 + ph * 0.88;
+        rg.scale.setScalar(0.85 + ph * 0.42);
+        (rg.material as THREE.MeshBasicMaterial).opacity = (1.0 - ph) * 0.48;
       });
     } else {
       aMat.opacity = 0;

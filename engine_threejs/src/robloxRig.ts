@@ -848,31 +848,35 @@ export function buildRobloxRig(spec: RigSpec): RigHandles {
       head.add(side);
     }
 
-    // Center-left parted curtain bangs lying flush against forehead (matching V2 storyboard!)
-    const fz = headSize * 0.50 + 0.026;
+    // Smooth swept curtain bangs tapered cleanly over the forehead (no blocky brownie cubes!)
+    const fz = headSize * 0.50 + 0.018;
     const bangParts = [
-      { x: -0.26, y: 0.62, w: 0.16, h: 0.22, rz: 0.22 },
-      { x: -0.13, y: 0.65, w: 0.15, h: 0.17, rz: 0.30 },
-      { x: 0.05, y: 0.65, w: 0.16, h: 0.16, rz: -0.22 },
-      { x: 0.18, y: 0.64, w: 0.15, h: 0.19, rz: -0.28 },
-      { x: 0.29, y: 0.60, w: 0.15, h: 0.24, rz: -0.18 },
+      { x: -0.26, y: 0.59, rTop: 0.04, rBot: 0.105, h: 0.27, rz: 0.34 },
+      { x: -0.14, y: 0.62, rTop: 0.035, rBot: 0.098, h: 0.23, rz: 0.44 },
+      { x: -0.02, y: 0.64, rTop: 0.03, rBot: 0.088, h: 0.19, rz: 0.24 },
+      { x: 0.10, y: 0.63, rTop: 0.035, rBot: 0.095, h: 0.22, rz: -0.34 },
+      { x: 0.22, y: 0.60, rTop: 0.04, rBot: 0.105, h: 0.26, rz: -0.40 },
+      { x: 0.30, y: 0.56, rTop: 0.04, rBot: 0.092, h: 0.26, rz: -0.20 },
     ];
     for (const b of bangParts) {
-      const lock = new THREE.Mesh(new RoundedBoxGeometry(b.w, b.h, 0.075, 2, 0.03), hairMat);
+      // Wide rounded base tucked under capTop, tapering gently downward into soft tips
+      const lock = new THREE.Mesh(new THREE.CylinderGeometry(b.rBot, b.rTop, b.h, 8), hairMat);
+      lock.scale.set(1.18, 1.0, 0.58);
       lock.position.set(b.x, b.y, fz);
-      lock.rotation.z = b.rz;
+      lock.rotation.set(-0.08, 0, b.rz);
       head.add(lock);
     }
 
     if (spec.id === 'kai') {
-      // Soft swept top hair tufts resting on crown
+      // Sleek swept top volume resting flush on the crown
       for (const t of [
-        { x: -0.14, y: headSize + 0.11, z: 0.02, rz: 0.42 },
-        { x: 0.08, y: headSize + 0.13, z: -0.04, rz: -0.35 },
+        { x: -0.13, y: headSize + 0.09, z: -0.02, r: 0.15, len: 0.28, rz: 0.95 },
+        { x: 0.11, y: headSize + 0.10, z: -0.05, r: 0.14, len: 0.26, rz: -0.88 },
       ]) {
-        const tuft = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.12, 0.20, 2, 0.05), hairMat);
+        const tuft = new THREE.Mesh(new THREE.CapsuleGeometry(t.r * 0.65, t.len, 6, 10), hairMat);
+        tuft.scale.set(1.0, 1.0, 0.85);
         tuft.position.set(t.x, t.y, t.z);
-        tuft.rotation.z = t.rz;
+        tuft.rotation.set(0.12, 0, t.rz);
         head.add(tuft);
       }
     } else if (spec.id === 'mira') {
