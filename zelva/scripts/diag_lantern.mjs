@@ -24,6 +24,7 @@ const picks = [
   ["06_shatter", shatF],
   ["07_tower_balcony", midOf("lb22_balcony")],
   ["08_sunrise_wide", midOf("lb25_close")],
+  ["09_nora_sunrise", midOf("lb23_sunrise")],
 ];
 
 const chromiumOptions = { gl: "swangle" };

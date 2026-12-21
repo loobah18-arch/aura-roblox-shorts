@@ -190,12 +190,12 @@ export const camAt = (id: number, f: number): Cam => {
     default:
       // Distinct ending choreography: Nora close-up -> Mom happy tears -> grand pull-back showing Leo high on tower!
       if (s.slug === "lb23_sunrise") {
-        return { pos: lerpV([-0.95, D0 + 1.32, -19.4], [-0.72, D0 + 1.24, -20.6], g), look: [NORA_AT[0], D0 + 1.08, NORA_AT[2]], fov: L(42, 37, g), roll: 0.01 };
+        return { pos: lerpV([-1.05, D0 + 1.38, -17.6], [-0.82, D0 + 1.30, -19.0], g), look: [NORA_AT[0], D0 + 1.06, NORA_AT[2]], fov: L(46, 42, g), roll: 0.01 };
       }
       if (s.slug === "lb24_mom") {
         return { pos: lerpV([-1.35, D0 + 1.62, -19.6], [-1.05, D0 + 1.54, -20.8], g), look: [-1.1, D0 + 1.32, -23.8], fov: L(44, 40, g), roll: -0.01 };
       }
-      // Final wide sunrise shot (lb25_close): Nora & Mom on sunlit deck below + Leo smiling high on the stone tower!
+      // Final wide sunrise shot (lb25_close): Nora & Mom laughing on the sunlit deck framed through the stone tower archway.
       return { pos: lerpV([-0.3, D0 + 3.2, -33.5], [0.25, 13.8, -42.5], g), look: [-0.15, 12.2, -25.0], fov: L(56, 62, g), roll: 0.0 };
   }
 };

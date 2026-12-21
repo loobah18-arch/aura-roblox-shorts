@@ -247,7 +247,7 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
   if (s.scene === "town_window") {
     out.fx.push({
       key: "windowglow", cw: 280, ch: 360, draw: fxWindowGlow,
-      x: MOM_AT[0] + 0.55, y: D0 + 2.35, z: -36.32, w: 1.9, h: 2.3, soft: true,
+      x: MOM_AT[0] + 0.35, y: D0 + 1.55, z: -36.18, w: 2.8, h: 2.8, soft: true,
     });
     out.places.push(person(cam, "mom", MOM, 7, MOM_AT[0] + 0.3, D0, MOM_AT[2], {
       mode: "stand", expr: "cry", blink: 0, facing: 1, headTilt: 4,

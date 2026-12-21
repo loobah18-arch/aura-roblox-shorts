@@ -1207,16 +1207,14 @@ export const fxChalkStars = (p: Pen) => {
   });
 };
 
-/** warm soft golden cottage-window light spill behind Mom (Act 2 dread) on 280 x 360 */
+/** warm soft golden cottage-window light spill behind Mom (Act 2 dread) on 280 x 360 — pure radial halo, zero hard box */
 export const fxWindowGlow = (p: Pen) => {
   const g = p.g;
-  const gr = g.createRadialGradient(140, 180, 12, 140, 180, 138);
-  gr.addColorStop(0, "rgba(255,232,155,0.88)");
-  gr.addColorStop(0.45, "rgba(255,190,92,0.48)");
-  gr.addColorStop(0.78, "rgba(255,155,60,0.16)");
+  const gr = g.createRadialGradient(140, 180, 10, 140, 180, 130);
+  gr.addColorStop(0, "rgba(255,232,155,0.62)");
+  gr.addColorStop(0.32, "rgba(255,196,102,0.40)");
+  gr.addColorStop(0.65, "rgba(255,162,68,0.16)");
   gr.addColorStop(1, "rgba(255,150,50,0)");
-  g.fillStyle = gr; g.fillRect(0, 0, 280, 360);
-  p.poly(rrect(92, 96, 188, 260, 8), "rgba(255,232,158,0.68)", 0);
-  p.stroke([[140, 96], [140, 260]], 4, "rgba(95,62,38,0.55)");
-  p.stroke([[92, 178], [188, 178]], 4, "rgba(95,62,38,0.55)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 280, 360);
 };
