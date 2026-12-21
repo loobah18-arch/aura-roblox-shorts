@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -72,7 +72,7 @@ jobs:
           npm install --legacy-peer-deps --no-audit --no-fund
           if [ "${{ matrix.shard }}" = "0" ]; then npx tsc --noEmit; fi
           npx remotion browser ensure
-      - name: Render shard frames (${{ matrix.shard }}/10)
+      - name: Render shard frames (${{ matrix.shard }}/15)
         working-directory: zelva
         env:
           REMOTION_GL: swangle
@@ -80,7 +80,7 @@ jobs:
         run: |
           mkdir -p shards
           TOTAL=1144
-          CHUNK=$(( (TOTAL + 9) / 10 ))
+          CHUNK=$(( (TOTAL + 14) / 15 ))
           START=$(( SHARD * CHUNK ))
           END=$(( START + CHUNK - 1 ))
           if [ "$END" -ge "$TOTAL" ]; then END=$(( TOTAL - 1 )); fi
@@ -90,7 +90,7 @@ jobs:
           fi
           echo "Zelva shard $SHARD: frames ${START}-${END} of $TOTAL"
           npx remotion render src/index.ts ZelvaNeverBlink "shards/part_$(printf '%02d' "$SHARD").mp4" \
-            --frames="${START}-${END}" --concurrency=2 --gl=swangle --codec=h264 --crf=18 --muted
+            --frames="${START}-${END}" --concurrency=1 --timeout=180000 --gl=swangle --codec=h264 --crf=18 --muted
           ls -lh shards/
       - uses: actions/upload-artifact@v4
         with:
