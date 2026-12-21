@@ -1,3 +1,4 @@
+// Round 2 preview: 8 key stills verifying held lanterns, cottage window glow, tower balcony & bottom captions
 import fs from "node:fs";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";

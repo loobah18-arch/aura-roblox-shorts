@@ -577,8 +577,17 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const rifle = !!o.rifle && (mode === "march" || mode === "stand" || mode === "stroll");
   type Arm = { pts: [P2, P2, P2]; front: boolean };
   const arms: Arm[] = [];
-  if (mode === "sit") for (const side of [-1, 1]) arms.push({ pts: [sh(side), [tcx + side * (1.1 * T.a + 6 * u), sh(side)[1] + 0.4 * HH], [tcx + side * (1.2 * T.a + 10 * u), torsoBot + 0.04 * HH]], front: false });
-  else if (mode === "fall") for (const side of [-1, 1]) arms.push({ pts: [sh(side), [tcx + side * (1.15 * T.a + 12 * u), sh(side)[1] - 0.25 * HH], [tcx + side * (1.3 * T.a + 24 * u), sh(side)[1] - 0.68 * HH]], front: false });
+  if (mode === "sit") {
+    for (const side of [-1, 1]) {
+      const hasL = lantern && (lantern.side ?? 1) === side;
+      arms.push({
+        pts: hasL
+          ? [sh(side), [tcx + side * (1.05 * T.a + 8 * u), sh(side)[1] + 0.34 * HH], [tcx + side * (0.92 * T.a + 10 * u), torsoBot - 0.14 * HH]]
+          : [sh(side), [tcx + side * (1.1 * T.a + 6 * u), sh(side)[1] + 0.4 * HH], [tcx + side * (1.2 * T.a + 10 * u), torsoBot + 0.04 * HH]],
+        front: !!hasL,
+      });
+    }
+  } else if (mode === "fall") for (const side of [-1, 1]) arms.push({ pts: [sh(side), [tcx + side * (1.15 * T.a + 12 * u), sh(side)[1] - 0.25 * HH], [tcx + side * (1.3 * T.a + 24 * u), sh(side)[1] - 0.68 * HH]], front: false });
   else {
     arms.push({ pts: prop === "shako" ? hang(-1, 0) : hang(-1, -sw), front: false });
     if (rifle) {
@@ -596,11 +605,12 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
       const Hd = lerp2([tcx + 1.15 * T.a + 14 * u, S[1] - 0.55 * HH], [tcx + 1.45 * T.a + 22 * u, S[1] + 0.35 * HH], k);
       arms.push({ pts: [S, E, Hd], front: true });
     } else if (lantern && (lantern.side ?? 1) === 1) {
-      const S = sh(1), hy = mode === "sit" ? torsoBot - 0.18 * HH : S[1] + 0.42 * HH;
-      arms.push({ pts: [S, [tcx + 1.18 * T.a + 12 * u, S[1] + 0.18 * HH], [tcx + 1.38 * T.a + 18 * u, hy]], front: true });
+      const S = sh(1);
+      arms.push({ pts: [S, [tcx + 1.18 * T.a + 12 * u, S[1] + 0.18 * HH], [tcx + 1.38 * T.a + 18 * u, S[1] + 0.42 * HH]], front: true });
     } else arms.push({ pts: hang(1, sw), front: false });
     if (lantern && lantern.side === -1) {
-      arms[0] = { pts: [sh(-1), [tcx - 1.18 * T.a - 12 * u, sh(-1)[1] + 0.18 * HH], [tcx - 1.38 * T.a - 18 * u, mode === "sit" ? torsoBot - 0.18 * HH : sh(-1)[1] + 0.42 * HH]], front: true };
+      const S = sh(-1);
+      arms[0] = { pts: [S, [tcx - 1.18 * T.a - 12 * u, S[1] + 0.18 * HH], [tcx - 1.38 * T.a - 18 * u, S[1] + 0.42 * HH]], front: true };
     }
   }
   const drawArm = (a: Arm) => { p.stroke(curve(a.pts[0], a.pts[1], a.pts[2]), 5.2 * u, armCol); p.dot(a.pts[2][0], a.pts[2][1], 5.5 * u); };
