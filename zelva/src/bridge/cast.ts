@@ -249,7 +249,7 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
       key: `longshadow|${q(ext, 30)}|${eyesGlow ? 1 : 0}`,
       cw: 240, ch: 1200,
       draw: (p) => fxLongShadow(p, ext, eyesGlow),
-      x: 0.0, y: D0 + 0.055, z: KAI_AT[2] + 7.1,
+      x: 0.0, y: D0 + 0.055, z: KAI_AT[2] + 7.7,
       w: 1.55, h: 15.8, flat: true, rot: Math.PI, soft: true,
     });
   }

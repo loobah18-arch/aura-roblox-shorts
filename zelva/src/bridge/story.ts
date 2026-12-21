@@ -12,7 +12,7 @@ export type V3 = [number, number, number];
 
 // Cast staging on the bridge span (well inside towers z = +-27 and rails x = +-2.42)
 export const KAI_AT: V3 = [0.0, D0, -24.0];
-export const MIRA_AT: V3 = [-1.15, D0, -24.8];
+export const MIRA_AT: V3 = [-1.05, D0, -24.6];
 export const KING_AT: V3 = [0.0, D0, -10.5];
 export const KING_SCALE = 3.15;
 
@@ -204,13 +204,13 @@ const CAMS: Record<number, Key[]> = {
   11: [
     { f: 762, s: (f) => dolly([0.88, D0 + 2.65, -16.9], [0.0, D0 + 4.5, KING_AT[2]], pushK(f, 762, 0.0035, 0.006, 20), { fov: 39, roll: 0.028 }) },
   ],
-  // s12: manga flash wide framing Kai + Mira + stretched shadow + towering Storm King
+  // s12: manga flash wide framing Kai (left), Mira (right, fully in frame), stretched shadow + towering Storm King
   12: [
-    { f: 822, s: (f) => dolly([0.85, D0 + 3.0, -32.2], [0.0, D0 + 2.2, -14.0], pushK(f, 822, 0.004), { fov: 54, roll: 0.042 }) },
+    { f: 822, s: (f) => dolly([-0.52, D0 + 3.1, -33.4], [-0.28, D0 + 2.15, -14.0], pushK(f, 822, 0.004), { fov: 56, roll: 0.042 }) },
   ],
   // s13: shock reveal wide showing Kai's shadow stretched all the way past the King!
   13: [
-    { f: 832, s: (f) => dolly([0.85, D0 + 3.05, -32.0], [0.0, D0 + 2.1, -14.0], pushK(f, 832, 0.0026, 0.005, 18), { fov: 54, roll: 0.022 }) },
+    { f: 832, s: (f) => dolly([-0.52, D0 + 3.15, -33.2], [-0.28, D0 + 2.1, -14.0], pushK(f, 832, 0.0026, 0.005, 18), { fov: 56, roll: 0.022 }) },
   ],
   // s14: Kai low hero reveal grin with glowing shadow ribbon trailing out of frame
   14: [
@@ -225,9 +225,9 @@ const CAMS: Record<number, Key[]> = {
     { f: 1066, s: (f) => {
       const s = glide((f - 1066) / (TOTAL - 1066));
       return {
-        pos: [0.85 + 0.55 * s, D0 + 3.0 + 4.8 * s, -32.0 - 4.2 * s],
-        look: [0.0, D0 + 2.1 + 0.6 * s, -14.0 - 2.0 * s],
-        fov: 54 + 2 * s,
+        pos: [-0.52 + 0.3 * s, D0 + 3.1 + 4.8 * s, -33.2 - 3.6 * s],
+        look: [-0.28, D0 + 2.1 + 0.6 * s, -14.0 - 2.0 * s],
+        fov: 56 + 2 * s,
         roll: 0.01 * (1 - s),
       };
     } },

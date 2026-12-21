@@ -19,7 +19,8 @@ export const BRIDGE_FRAMES = TOTAL;
 
 type PostToggles = { ink: boolean; lens: boolean; pre: boolean; bloom: boolean; grade: boolean; grain: boolean };
 const toggles = (): PostToggles => ({
-  ink: true, lens: true, pre: true, bloom: true, grade: true, grain: false,
+  // LensBlur (DEPTH+CONVOLUTION) triggers GL_INVALID_OPERATION framebuffer feedback loop on CPU swangle; keep Ink+Bloom+ToneMap+Grade
+  ink: true, lens: false, pre: false, bloom: true, grade: true, grain: false,
   ...((getInputProps() as { post?: Partial<PostToggles> }).post ?? {}),
 });
 
