@@ -457,7 +457,7 @@ def main():
             f,
             indent=2,
         )
-    print(f"Saved {final_wav_path} and timings.json ({len(voice_report)} lines, {voice_cov}% voice coverage, F-minor {bpm} BPM phonk mix)")
+    print(f"Saved {final_wav_path} and timings.json ({len(voice_report)} lines, {voice_cov}% voice coverage, F-minor {story.get('bpm', 84.7)} BPM phonk mix)")
 
 
 if __name__ == "__main__":
