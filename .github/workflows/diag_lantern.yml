@@ -1,0 +1,60 @@
+name: Preview Lantern Bridge Round 2 (Audio + 8 Stills)
+
+on:
+  push:
+    branches:
+      - feat/zelva-story-movie
+    paths:
+      - "zelva/scripts/diag_lantern.mjs"
+      - ".github/workflows/diag_lantern.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Python audio tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+          pip install -q 'edge-tts>=7.0' soundfile numpy scipy
+          pip install -q 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
+          pip install -q 'kokoro>=0.9.4,<1.0' 'transformers>=4.48,<5.0'
+      - name: Build Round 2 audio + timings
+        run: |
+          mkdir -p diag_lantern_out
+          python3 zelva/audio/build_lantern_audio.py --story story/zelva/lantern_bridge.json --out-dir work --fps 24
+          ffmpeg -y -v error -i work/audio.wav -b:a 128k diag_lantern_out/audio.mp3
+          cp work/cues.md diag_lantern_out/cues.md
+          cp work/timings.json zelva/src/timings.json
+          cat work/cues.md
+      - name: Install Zelva deps, typecheck, and render 8 key stills
+        working-directory: zelva
+        env:
+          REMOTION_GL: swangle
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq \
+            libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
+            libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+            libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libgl1 || true
+          npm install --legacy-peer-deps --no-audit --no-fund
+          npx tsc --noEmit
+          npx remotion browser ensure
+          node scripts/diag_lantern.mjs
+          ls -lh ../diag_lantern_out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lantern-r2-preview
+          path: diag_lantern_out/
+          retention-days: 5
+          if-no-files-found: error

@@ -159,6 +159,13 @@ export const BridgeShort: React.FC = () => {
         pointerEvents: "none",
       }} />
 
+      {/* Subtle caption readability scrim along the lower band */}
+      <div style={{
+        position: "absolute", left: 0, right: 0, bottom: 0, height: 420,
+        background: "linear-gradient(to top, rgba(12,10,22,0.52) 0%, rgba(12,10,22,0.16) 55%, rgba(12,10,22,0) 100%)",
+        pointerEvents: "none",
+      }} />
+
       {/* Opening title card (top safe area, fades cleanly) */}
       {t < 2.8 && (
         <div style={{
@@ -175,20 +182,20 @@ export const BridgeShort: React.FC = () => {
         </div>
       )}
 
-      {/* @SUNBLOXSHORT-style single-word crisp synced caption */}
+      {/* Lower-third single-word crisp synced caption (never covers any face!) */}
       {word && word.w.trim() && (
         <div style={{
           position: "absolute",
-          top: "52%",
-          left: 48, right: 48, textAlign: "center",
+          bottom: 245,
+          left: 52, right: 52, textAlign: "center",
           fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif",
           pointerEvents: "none",
-          transform: `translateY(-50%) scale(${popScale.toFixed(3)})`,
+          transform: `scale(${popScale.toFixed(3)})`,
         }}>
           <span style={{
-            fontSize: 78, fontWeight: 900, color: "#ffffff",
-            WebkitTextStroke: "6px #1b1220", paintOrder: "stroke fill",
-            textShadow: "0 8px 24px rgba(0,0,0,0.82)",
+            fontSize: 80, fontWeight: 900, color: "#ffffff",
+            WebkitTextStroke: "6.5px #1b1220", paintOrder: "stroke fill",
+            textShadow: "0 8px 26px rgba(0,0,0,0.92)",
             letterSpacing: -1,
           }}>
             {word.w}

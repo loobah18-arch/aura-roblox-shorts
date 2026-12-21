@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - feat/zelva-story-movie
+    paths:
+      - "zelva/FULL_RENDER"
   workflow_dispatch:
 
 permissions:

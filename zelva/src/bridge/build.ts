@@ -573,11 +573,14 @@ const clockTex = () => ctex("clock", 256, 256, (g) => {
   g.lineWidth = 12; g.beginPath(); g.moveTo(128, 128); g.lineTo(128, 62); g.stroke();
   g.lineWidth = 9; g.beginPath(); g.moveTo(128, 128); g.lineTo(178, 150); g.stroke();
 });
-/** round 4: St George's cross (England, 1831): white field, red cross (the old red + yellow diamond read as Vietnam's flag) */
-export const flagTex = () => ctex("flagStGeorge", 256, 160, (g) => {
-  g.fillStyle = "#f4f0e6"; g.fillRect(0, 0, 256, 160);
-  g.fillStyle = "#c8323a"; g.fillRect(0, 62, 256, 36); g.fillRect(110, 0, 36, 160);
-  g.fillStyle = "rgba(120,100,90,0.10)"; g.fillRect(0, 150, 256, 10); // soft hem shade
+/** original Lantern Town banner: deep slate-navy field with a warm glowing golden lantern emblem */
+export const flagTex = () => ctex("flagLanternTown", 256, 160, (g) => {
+  g.fillStyle = "#223150"; g.fillRect(0, 0, 256, 160);
+  g.fillStyle = "#e8be5a"; g.fillRect(0, 0, 256, 14); g.fillRect(0, 146, 256, 14);
+  g.fillStyle = "rgba(255,212,102,0.28)"; g.beginPath(); g.arc(128, 80, 48, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#ffd96a"; g.beginPath(); g.moveTo(110, 48); g.lineTo(146, 48); g.lineTo(152, 108); g.lineTo(104, 108); g.closePath(); g.fill();
+  g.fillStyle = "#fff8dc"; g.beginPath(); g.ellipse(128, 78, 12, 18, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#4d3a24"; g.fillRect(102, 42, 52, 8); g.fillRect(100, 108, 56, 8);
 });
 
 // ---------------- town ----------------

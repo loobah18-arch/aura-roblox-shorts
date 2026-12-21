@@ -84,6 +84,27 @@ def distant_thunder(r, dur: float = 4.6) -> np.ndarray:
     return dsp.fades(np.vstack([l, rr]) * 0.62, 0.01, 0.45)
 
 
+def cello_bass(f: float, dur: float, vel: float = 0.5) -> np.ndarray:
+    """Warm sustained low bowed cello/bass drone grounding the felt piano."""
+    n = dsp.ns(dur)
+    t = np.arange(n, dtype=np.float64) / SR
+    vib = 1.0 + 0.0025 * np.sin(dsp.TAU * 4.7 * t)
+    ph = dsp.phase(np.full(n, f) * vib)
+    bow = (0.55 * np.sin(ph) + 0.28 * np.sin(2 * ph + 0.3) + 0.14 * np.sin(3 * ph + 0.9))
+    bow = dsp.lp(bow, min(680.0, f * 5.2), order=2)
+    env = np.minimum(1.0, t / 0.45) * np.minimum(1.0, np.maximum(0.0, (dur - t) / 0.55))
+    return dsp.st(bow * env * vel * 0.28)
+
+
+def wet_step(r) -> np.ndarray:
+    """Soft soaked-plank running footstep + light puddle splash for lb19_run."""
+    n = dsp.ns(0.24)
+    t = np.arange(n, dtype=np.float64) / SR
+    thud = dsp.lp(dsp.colored(n, r, slope=1.2), 260.0) * np.exp(-t / 0.032) * 0.55
+    splash = dsp.bp(dsp.colored(n, r, slope=0.5), 900.0, 4800.0) * np.exp(-t / 0.065) * 0.26
+    return thud + splash
+
+
 def glass_shatter_chime(r, dur: float = 2.8) -> np.ndarray:
     """Magical emotional glass lantern shatter: crystalline chime + radiant upward shimmer."""
     n = dsp.ns(dur)
@@ -234,8 +255,10 @@ def build_emotional_score(segments: list[dict], total_s: float) -> tuple[np.ndar
             put_m(sfx, sg.swing_squeak(r, a=0.7, fwd=True), t0 + 0.6, p=0.25, g=0.16)
             put_m(sfx, sg.swing_squeak(r, a=0.65, fwd=False), t0 + 2.1, p=-0.25, g=0.14)
         elif sx == "heartbeat":
-            for hb in np.arange(t0, t1 - 0.8, 1.35):
-                put_s(sfx, heartbeat_pair(r), float(hb), 0.42)
+            for hb in np.arange(t0, t1 - 0.5, 1.15):
+                put_s(sfx, heartbeat_pair(r), float(hb), 0.48)
+            for st_t in np.arange(t0 + 0.12, t1 - 0.2, 0.32):
+                put_m(sfx, wet_step(r), float(st_t), p=(0.22 if int(st_t * 3) % 2 else -0.22), g=0.34)
         elif sx == "shatter":
             hit_t = t0 + min(1.1, dur * 0.35)
             put_s(sfx, glass_shatter_chime(r, dur=2.8), hit_t, 0.86)
@@ -259,10 +282,11 @@ def build_emotional_score(segments: list[dict], total_s: float) -> tuple[np.ndar
         chords = B_MIN if mood == "sad" else D_MAJ
         ci = int(seg["idx"]) % len(chords)
         ch = chords[ci]
-        # Warm soft string pad bed
-        pad_vel = 0.26 if mood in ("gentle", "sad") else 0.44 if mood == "hope" else 0.34
-        pad_warm = 680.0 if mood == "sad" else 1150.0 if mood in ("joy", "hope") else 860.0
-        put_s(music, inst.pad([inst.m2f(m) for m in ch[:3]], dur, vel=pad_vel, r=r, att=0.65, rel=0.85, warm=pad_warm), t0, 0.36)
+        # Warm soft string pad + sustained low cello root grounding every chord
+        pad_vel = 0.26 if mood in ("gentle", "sad") else 0.46 if mood == "hope" else 0.34
+        pad_warm = 680.0 if mood == "sad" else 1200.0 if mood in ("joy", "hope") else 860.0
+        put_s(music, inst.pad([inst.m2f(m) for m in ch[:3]], dur, vel=pad_vel, r=r, att=0.65, rel=0.85, warm=pad_warm), t0, 0.34)
+        put_s(music, cello_bass(inst.m2f(ch[0] - 12), dur + 0.4, vel=0.58 if mood in ("sad", "climax", "hope") else 0.42), t0, 0.36)
 
         # Felt-piano arpeggio pacing per mood
         if mood == "joy":
@@ -289,7 +313,10 @@ def build_emotional_score(segments: list[dict], total_s: float) -> tuple[np.ndar
             for k, tt in enumerate(np.arange(t0, t1 - 0.2, step)):
                 m = ch[k % len(ch)] + (12 if k % 3 == 2 else 0)
                 put_s(music, felt_piano(inst.m2f(m), 2.6, vel=0.62, r=r), float(tt), 0.58)
-            put_m(music, inst.vibes(inst.m2f(ch[-1] + 12), vel=0.38, r=r, dur=2.2), t0 + 0.3, p=-0.2, g=0.24)
+            put_m(music, inst.vibes(inst.m2f(ch[-1] + 12), vel=0.40, r=r, dur=2.2), t0 + 0.3, p=-0.2, g=0.26)
+            if seg["id"] == "lb23_sunrise":
+                for bm in [62, 66, 74, 81]:
+                    put_m(music, inst.glock(inst.m2f(bm), vel=0.34, r=r, dur=2.4), t0 + 0.1 + (bm - 62) * 0.03, p=0.1, g=0.22)
         else:
             step = 0.72
             for k, tt in enumerate(np.arange(t0, t1 - 0.2, step)):
@@ -324,20 +351,23 @@ def main():
     os.makedirs(args.out_dir, exist_ok=True)
     story = json.loads(Path(args.story).read_text(encoding="utf-8"))
     fps = args.fps
-    voice_name = story.get("voice", "en-US-AndrewMultilingualNeural")
+    voice_name = story.get("voice", "en-US-AndrewNeural")
+    voice_fallbacks = list(story.get("voice_fallbacks", ["en-US-BrianNeural", "en-US-GuyNeural"]))
+    voice_candidates = [voice_name] + [v for v in voice_fallbacks if v != voice_name]
     kokoro_voice = story.get("kokoro_fallback", "am_michael")
 
     engine_used = "edge-tts"
+    active_voice = voice_name
     kokoro_pipe = None
     seg_records = []
     voice_chunks = []
     all_words = []
-    cur_t = 0.45  # soft piano intro breath
+    cur_t = 0.38  # crisp soft piano intro breath
 
     with tempfile.TemporaryDirectory() as tmp:
         for idx, seg in enumerate(story["segments"]):
             text = seg["text"].strip()
-            rate = seg.get("rate", "-2%")
+            rate = seg.get("rate", "+5%")
             pitch = seg.get("pitch", "-1Hz")
             raw_mp3 = os.path.join(tmp, f"seg_{idx}.mp3")
             raw_wav = os.path.join(tmp, f"seg_{idx}.wav")
@@ -345,11 +375,18 @@ def main():
             seg_words = []
 
             if engine_used == "edge-tts":
-                try:
-                    seg_words = asyncio.run(synth_edge_segment(text, voice_name, rate, pitch, raw_mp3))
-                    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw_mp3, "-ar", str(SR), "-ac", "1", raw_wav], check=True)
-                except Exception as exc:
-                    print(f"[WARN] edge-tts failed on seg {idx} ({exc}); switching to Kokoro CPU ({kokoro_voice})")
+                ok = False
+                for vc in [active_voice] + [v for v in voice_candidates if v != active_voice]:
+                    try:
+                        seg_words = asyncio.run(synth_edge_segment(text, vc, rate, pitch, raw_mp3))
+                        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw_mp3, "-ar", str(SR), "-ac", "1", raw_wav], check=True)
+                        active_voice = vc
+                        ok = True
+                        break
+                    except Exception as exc:
+                        print(f"[WARN] edge-tts ({vc}) failed on seg {idx}: {exc}")
+                if not ok:
+                    print(f"[WARN] All edge-tts voices failed; switching to Kokoro CPU ({kokoro_voice})")
                     engine_used = "kokoro"
             if engine_used == "kokoro":
                 if kokoro_pipe is None:
@@ -390,7 +427,9 @@ def main():
                 all_words.append({"w": w["w"], "t0": round(wt0, 3), "t1": round(wt1, 3), "seg": idx})
             cur_t = end_s
 
-    total_s = round(cur_t + 2.4, 2)  # generous emotional sunrise fade
+    total_s = round(cur_t + 1.8, 2)  # warm sunrise fade, kept comfortably under 180s Shorts limit
+    if total_s > 179.0:
+        print(f"[WARN] Total duration {total_s:.2f}s exceeds YouTube Shorts 180s limit!")
     seg_records[-1]["end"] = total_s
     seg_records[-1]["b"] = int(round(total_s * fps))
     total_frames = seg_records[-1]["b"]
@@ -456,7 +495,7 @@ def main():
         "title": story["title"],
         "kicker": story.get("kicker", "IN THIS TOWN"),
         "voice_engine": engine_used,
-        "voice_name": voice_name if engine_used == "edge-tts" else kokoro_voice,
+        "voice_name": active_voice if engine_used == "edge-tts" else kokoro_voice,
         "fps": fps,
         "duration": total_s,
         "total_frames": total_frames,

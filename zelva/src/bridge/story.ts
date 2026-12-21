@@ -1,4 +1,4 @@
-// Dynamic word-synced timeline for "The Lantern Bridge" (2.5-3 min emotional short)
+// Dynamic word-synced timeline for "The Lantern Bridge" (under 180s YouTube Shorts cap)
 // driven directly by timings.json produced by zelva/audio/build_lantern_audio.py.
 import timingsRaw from "../timings.json";
 
@@ -46,10 +46,13 @@ export const ROW_GAP = 1.3;
 export const COUNT = 0;
 export const PARK: V3 = [70, D0, -75];
 
-// Cast anchors on the bridge deck (facing +z puts +x on screen LEFT, -x on screen RIGHT)
-export const LEO_AT: V3 = [0.50, D0, -23.0];
+// Cast anchors (facing +z puts +x on screen LEFT, -x on screen RIGHT)
+export const LEO_AT: V3 = [0.52, D0, -23.0];
 export const NORA_AT: V3 = [-0.56, D0, -23.2];
-export const MOM_AT: V3 = [-3.6, D0, -39.2];
+// Mom stands directly in front of the near-left riverfront cottage facade (z = -36.5)
+export const MOM_AT: V3 = [-12.0, D0, -35.8];
+// Leo watches from the stone tower cornice top (flat ledge y = 17.9, clear of flagpole x=0 & caps x=+-3.35)
+export const BALCONY_AT: V3 = [1.45, 17.9, -27.0];
 
 export const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 export const smooth = (x: number) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
@@ -112,7 +115,6 @@ export const SHATTER_SEG = SHOTS.find((s) => s.sfx === "shatter" || s.scene === 
 export const SHATTER_T = SHATTER_SEG ? SHATTER_SEG.start + Math.min(1.1, (SHATTER_SEG.end - SHATTER_SEG.start) * 0.35) : 9999;
 export const AFTER_SHATTER = SHATTER_T + 0.1;
 
-// Soft crossfades only when time-of-day / lighting mood shifts
 export const XFADE: Record<number, number> = {};
 for (let i = 1; i < SHOTS.length; i++) {
   if (SHOTS[i].light !== SHOTS[i - 1].light) XFADE[SHOTS[i].id] = 8;
@@ -135,7 +137,6 @@ export const bridgeState = (_id: number, t: number): BridgeState => ({
   drop: 0, snap: 0, collapsed: false,
 });
 
-// ---------------- camera choreography per scene (gentle cinema glides, zero static holds!) ----------------
 export type Cam = { pos: V3; look: V3; fov: number; roll: number };
 export const glide = (u: number) => { const x = clamp01(u); return x * x * x * (x * (6 * x - 15) + 10); };
 export const ANCHOR: V3 = [-2.7, D0 + 0.62, -37];
@@ -147,36 +148,55 @@ export const camAt = (id: number, f: number): Cam => {
   const g = glide(u);
   const lerpV = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   const L = (a: number, b: number, k: number) => a + (b - a) * k;
+  const alt = s.id % 2 === 0;
 
   switch (s.scene) {
     case "bridge_wide":
-      return { pos: lerpV([0.4, D0 + 3.4, -33.2], [-0.3, D0 + 2.8, -29.2], g), look: [0.0, D0 + 1.4, -22.5], fov: L(52, 48, g), roll: L(-0.012, 0.01, g) };
+      if (alt) {
+        // Alternate angle: lower sweeping 3/4 rail glimpse so back-to-back wides always feel fresh
+        return { pos: lerpV([-1.7, D0 + 2.2, -16.8], [-1.0, D0 + 1.8, -19.2], g), look: [0.05, D0 + 1.35, -23.1], fov: L(48, 43, g), roll: 0.018 };
+      }
+      return { pos: lerpV([0.45, D0 + 3.5, -33.2], [-0.35, D0 + 2.6, -29.0], g), look: [0.0, D0 + 1.35, -22.5], fov: L(52, 46, g), roll: L(-0.014, 0.012, g) };
     case "duo_bridge":
-      return { pos: lerpV([-0.15, D0 + 1.62, -17.6], [-0.05, D0 + 1.48, -19.2], g), look: [-0.05, D0 + 1.24, -23.1], fov: L(44, 39, g), roll: L(0.01, -0.01, g) };
+      // Subtle split mid-shot on long narration lines (> 7.5 s)
+      if ((s.end - s.start) > 7.5 && u > 0.52) {
+        const g2 = glide((u - 0.52) / 0.48);
+        return { pos: lerpV([0.65, D0 + 1.56, -19.6], [0.42, D0 + 1.48, -20.4], g2), look: [-0.02, D0 + 1.24, -23.1], fov: L(41, 37, g2), roll: -0.012 };
+      }
+      return { pos: lerpV([-0.25, D0 + 1.65, -17.3], [-0.05, D0 + 1.48, -19.2], g), look: [-0.05, D0 + 1.22, -23.1], fov: L(45, 39, g), roll: L(0.012, -0.01, g) };
     case "leo_cu":
-      return { pos: lerpV([0.85, D0 + 1.60, -19.8], [0.68, D0 + 1.54, -20.6], g), look: [LEO_AT[0], D0 + 1.44, LEO_AT[2]], fov: L(39, 35, g), roll: -0.012 };
+      return { pos: lerpV([0.92, D0 + 1.60, -19.4], [0.70, D0 + 1.54, -20.3], g), look: [LEO_AT[0], D0 + 1.38, LEO_AT[2]], fov: L(41, 36, g), roll: alt ? 0.014 : -0.014 };
     case "nora_cu":
-      return { pos: lerpV([-0.92, D0 + 1.26, -20.0], [-0.74, D0 + 1.20, -20.8], g), look: [NORA_AT[0], D0 + 1.12, NORA_AT[2]], fov: L(39, 35, g), roll: 0.012 };
+      return { pos: lerpV([-0.96, D0 + 1.24, -19.6], [-0.72, D0 + 1.18, -20.5], g), look: [NORA_AT[0], D0 + 1.06, NORA_AT[2]], fov: L(41, 36, g), roll: alt ? -0.012 : 0.012 };
     case "town_window":
-      return { pos: lerpV([-5.6, D0 + 1.9, -34.2], [-4.8, D0 + 1.65, -35.8], g), look: [MOM_AT[0], D0 + 1.42, MOM_AT[2]], fov: L(42, 38, g), roll: -0.01 };
+      return { pos: lerpV([-12.5, D0 + 1.85, -30.5], [-12.2, D0 + 1.72, -31.8], g), look: [MOM_AT[0], D0 + 1.55, -36.3], fov: L(44, 38, g), roll: -0.01 };
     case "nora_alone":
-      return { pos: lerpV([0.25, D0 + 1.48, -18.2], [-0.25, D0 + 1.12, -20.4], g), look: [NORA_AT[0], D0 + 0.90, NORA_AT[2]], fov: L(45, 38, g), roll: 0.015 };
+      return { pos: lerpV([0.2, D0 + 1.55, -17.8], [-0.55, D0 + 1.06, -20.4], g), look: [-1.15, D0 + 0.85, -23.4], fov: L(46, 37, g), roll: 0.018 };
     case "swing_park":
-      return { pos: lerpV([PARK[0] + 0.7, D0 + 1.78, PARK[2] - 8.8], [PARK[0] - 0.5, D0 + 1.95, PARK[2] - 7.6], g), look: [PARK[0] + 0.25, D0 + 1.72, PARK[2]], fov: L(44, 41, g), roll: L(-0.012, 0.012, g) };
+      return { pos: lerpV([PARK[0] + 0.65, D0 + 1.78, PARK[2] - 8.6], [PARK[0] - 0.55, D0 + 1.92, PARK[2] - 7.5], g), look: [PARK[0] + 0.2, D0 + 1.70, PARK[2]], fov: L(44, 40, g), roll: L(-0.012, 0.012, g) };
     case "bridge_run": {
-      const bob = 0.07 * Math.sin(f * 0.7);
-      return { pos: lerpV([0.75, D0 + 1.12 + bob, -16.8], [0.45, D0 + 1.24 + bob, -19.5], g), look: [0.1, D0 + 1.32, -23.4], fov: L(48, 42, g), roll: -0.038 + 0.01 * Math.sin(f * 0.35) };
+      const bob = 0.08 * Math.sin(f * 0.72);
+      return { pos: lerpV([0.85, D0 + 1.12 + bob, -16.8], [0.42, D0 + 1.25 + bob, -19.4], g), look: [0.18, D0 + 1.28, -23.2], fov: L(48, 41, g), roll: -0.04 + 0.012 * Math.sin(f * 0.35) };
     }
     case "shatter": {
       const t = f / FPS;
-      const shake = Math.abs(t - SHATTER_T) < 0.22 ? 0.08 * Math.sin((t - SHATTER_T) * 75) : 0;
-      return { pos: lerpV([0.15, D0 + 1.12, -19.2], [0.0, D0 + 1.04, -20.2], g), look: [-0.04 + shake, D0 + 0.96, -23.1], fov: L(42, 37, g), roll: 0.016 };
+      const shake = Math.abs(t - SHATTER_T) < 0.22 ? 0.07 * Math.sin((t - SHATTER_T) * 70) : 0;
+      return { pos: lerpV([0.12, D0 + 1.16, -18.8], [0.0, D0 + 1.08, -19.9], g), look: [shake, D0 + 0.96, -23.1], fov: L(44, 38, g), roll: 0.015 };
     }
     case "tower_balcony":
-      return { pos: lerpV([1.25, D0 + 1.85, -20.2], [0.95, D0 + 1.68, -21.0], g), look: [LEO_AT[0], D0 + 1.46, LEO_AT[2]], fov: L(42, 37, g), roll: -0.01 };
+      // Leo standing atop the stone tower cornice (y=17.9) overlooking the dawn sky with his darkened lantern!
+      return { pos: lerpV([1.85, 19.65, -31.8], [1.65, 19.4, -30.5], g), look: [BALCONY_AT[0], 19.25, BALCONY_AT[2]], fov: L(44, 38, g), roll: -0.01 };
     case "sunrise_wide":
     default:
-      return { pos: lerpV([-0.25, D0 + 2.85, -31.8], [0.35, D0 + 4.8, -36.4], g), look: [0.0, D0 + 1.5, -23.0], fov: L(50, 56, g), roll: 0.0 };
+      // Distinct ending choreography: Nora close-up -> Mom happy tears -> grand pull-back showing Leo high on tower!
+      if (s.slug === "lb23_sunrise") {
+        return { pos: lerpV([-0.95, D0 + 1.32, -19.4], [-0.72, D0 + 1.24, -20.6], g), look: [NORA_AT[0], D0 + 1.08, NORA_AT[2]], fov: L(42, 37, g), roll: 0.01 };
+      }
+      if (s.slug === "lb24_mom") {
+        return { pos: lerpV([-1.35, D0 + 1.62, -19.6], [-1.05, D0 + 1.54, -20.8], g), look: [-1.1, D0 + 1.32, -23.8], fov: L(44, 40, g), roll: -0.01 };
+      }
+      // Final wide sunrise shot (lb25_close): Nora & Mom on sunlit deck below + Leo smiling high on the stone tower!
+      return { pos: lerpV([-0.3, D0 + 2.8, -32.2], [0.25, 12.2, -39.5], g), look: [-0.2, 10.6, -24.5], fov: L(52, 58, g), roll: 0.0 };
   }
 };
 

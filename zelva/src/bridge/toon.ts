@@ -501,6 +501,7 @@ const BUILD: Record<Build, { a: number; torso: number; legs: number; tw: number 
 export type FrontOpts = {
   phase?: number; expr?: Expr; mode?: "march" | "stroll" | "stand" | "sit" | "fall"; look?: number; blink?: boolean | number; lift?: number;
   prop?: Prop; tilt?: number; headTilt?: number; wave?: number;
+  lantern?: { bright: number; tint: string; broken?: boolean; side?: -1 | 1; scale?: number };
   /** canvas angle the key light comes FROM (painted crescent + thick outline side) */
   light?: number; facing?: -1 | 0 | 1; seed?: number;
 };
@@ -512,7 +513,7 @@ const footStroke = (p: Pen, a: P2, b: P2, w: number, col: string) => {
 
 export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const { phase = 0, expr = "neutral", mode = "march", look = 0, blink = false, lift = 60, prop = null, tilt = 0, headTilt = 0, wave,
-    light = DEF_LIGHT, facing = 0, seed = 1 } = opts;
+    lantern, light = DEF_LIGHT, facing = 0, seed = 1 } = opts;
   const Bd = BUILD[o.build ?? "adult"], skin = o.skin ?? SKIN, two = Math.PI * 2, lid = lidOf(blink);
   const H = headBlob(seed, Bd.a, facing), W = 2 * H.a, HH = 2 * H.b, u = W / 100;
   const tall = (1 + Bd.torso + Bd.legs) * HH, sole = 975;
@@ -594,7 +595,13 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
       const E = lerp2([tcx + 1.1 * T.a + 10 * u, S[1] - 0.15 * HH], [tcx + 1.2 * T.a + 10 * u, S[1] + 0.3 * HH], k);
       const Hd = lerp2([tcx + 1.15 * T.a + 14 * u, S[1] - 0.55 * HH], [tcx + 1.45 * T.a + 22 * u, S[1] + 0.35 * HH], k);
       arms.push({ pts: [S, E, Hd], front: true });
+    } else if (lantern && (lantern.side ?? 1) === 1) {
+      const S = sh(1), hy = mode === "sit" ? torsoBot - 0.18 * HH : S[1] + 0.42 * HH;
+      arms.push({ pts: [S, [tcx + 1.18 * T.a + 12 * u, S[1] + 0.18 * HH], [tcx + 1.38 * T.a + 18 * u, hy]], front: true });
     } else arms.push({ pts: hang(1, sw), front: false });
+    if (lantern && lantern.side === -1) {
+      arms[0] = { pts: [sh(-1), [tcx - 1.18 * T.a - 12 * u, sh(-1)[1] + 0.18 * HH], [tcx - 1.38 * T.a - 18 * u, mode === "sit" ? torsoBot - 0.18 * HH : sh(-1)[1] + 0.42 * HH]], front: true };
+    }
   }
   const drawArm = (a: Arm) => { p.stroke(curve(a.pts[0], a.pts[1], a.pts[2]), 5.2 * u, armCol); p.dot(a.pts[2][0], a.pts[2][1], 5.5 * u); };
   // behind the body: royal cape, fluttering scarf tail, rifle, sword, arms
@@ -681,6 +688,19 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
       p.poly(Rh([[hx - 12 * u, hy - 58 * u], [hx + 20 * u, hy - 58 * u], [hx + 20 * u, hy - 42 * u], [hx - 12 * u, hy - 42 * u]]), "#7d848c", 2.2 * u);
       p.dot(hx, hy, 5.5 * u);
     }
+  }
+  if (lantern) {
+    const lSide = lantern.side ?? 1;
+    const arm = arms.find((x) => x.front && Math.sign(x.pts[2][0] - tcx) === lSide) ?? arms[lSide > 0 ? 1 : 0];
+    const [hx, hy] = arm.pts[2];
+    const ls = (lantern.scale ?? 1.0) * (o.build === "kid" ? 0.56 : 0.62);
+    const g = p.g;
+    g.save();
+    g.translate(hx - 160 * ls, hy - 104 * ls);
+    g.scale(ls, ls);
+    fxLantern(new Pen(g), lantern.bright, lantern.tint, !!lantern.broken);
+    g.restore();
+    p.dot(hx, hy, 5.6 * u);
   }
   if (prop === "shako") { // carried by the left hand
     const [hx, hy] = arms[0].pts[2];
@@ -1175,4 +1195,18 @@ export const fxChalkStars = (p: Pen) => {
     }
     p.poly(pts, cols[i % cols.length], 4);
   });
+};
+
+/** warm glowing cottage window card placed behind Mom during Act 2 dread on 280 x 360 */
+export const fxWindowGlow = (p: Pen) => {
+  const g = p.g;
+  const gr = g.createRadialGradient(140, 180, 20, 140, 180, 140);
+  gr.addColorStop(0, "rgba(255,220,130,0.92)");
+  gr.addColorStop(0.55, "rgba(255,175,78,0.45)");
+  gr.addColorStop(1, "rgba(255,150,50,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 280, 360);
+  p.poly(rrect(72, 68, 208, 292, 12), "#ffe39a", 10);
+  p.stroke([[140, 68], [140, 292]], 8, "#593b2a");
+  p.stroke([[72, 180], [208, 180]], 8, "#593b2a");
+  p.poly(rrect(56, 290, 224, 314, 6), "#7a5338", 8);
 };
