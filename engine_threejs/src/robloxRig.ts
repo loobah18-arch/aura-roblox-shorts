@@ -104,13 +104,12 @@ export function makeWeaveTexture(
       g.fill();
     }
   } else if (kind === 'hair') {
-    for (let x = 0; x < size; x += 2) {
-      g.fillStyle = col((rnd() - 0.5) * 0.09 + Math.sin(x * 0.14) * 0.04);
-      g.fillRect(x, 0, 2, size);
-    }
-    for (let i = 0; i < 14; i++) {
-      g.fillStyle = col(rnd() < 0.5 ? -0.06 : 0.055);
-      g.fillRect(rnd() * size, 0, 5 + rnd() * 9, size);
+    // Soft organic matte sheen (no vertical barcode stripes on UV-mapped bangs)
+    for (let i = 0; i < 1600; i++) {
+      g.fillStyle = col((rnd() - 0.5) * 0.055);
+      g.beginPath();
+      g.ellipse(rnd() * size, rnd() * size, 10 + rnd() * 18, 4 + rnd() * 8, (rnd() - 0.5) * 0.5, 0, Math.PI * 2);
+      g.fill();
     }
   } else if (kind === 'armor' || kind === 'stone') {
     for (let i = 0; i < 2400; i++) {
@@ -519,7 +518,7 @@ export function buildRobloxRig(spec: RigSpec): RigHandles {
     torso.add(scarfTail);
   }
 
-  // Storm King royal cape + golden chest medallion
+  // Storm King royal cape + flush filled golden chest crest medallion
   if (spec.cape) {
     const capeMat = fabricMat(spec.cape, 'denim', { rep: 2, bump: 0.025, rough: 0.72 });
     const cape = new THREE.Mesh(new RoundedBoxGeometry(chestW + 0.22, 1.55, 0.10, 2, 0.03), capeMat);
@@ -528,29 +527,44 @@ export function buildRobloxRig(spec: RigSpec): RigHandles {
     cape.castShadow = true;
     torso.add(cape);
 
-    const medal = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.04, 10, 24), goldMat);
-    medal.position.set(0, chestH * 0.62, chestD * 0.5 + 0.025);
-    torso.add(medal);
+    const backing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.19, 0.19, 0.04, 24),
+      new THREE.MeshStandardMaterial({ color: '#1b1d28', roughness: 0.4, metalness: 0.5 })
+    );
+    backing.rotation.x = Math.PI / 2;
+    backing.position.set(0, chestH * 0.62, chestD * 0.5 + 0.015);
+    torso.add(backing);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.032, 10, 24), goldMat);
+    rim.position.set(0, chestH * 0.62, chestD * 0.5 + 0.03);
+    torso.add(rim);
+
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.085, 0),
+      new THREE.MeshStandardMaterial({ color: '#ffd966', emissive: '#ffaa11', emissiveIntensity: 2.2, roughness: 0.15 })
+    );
+    gem.position.set(0, chestH * 0.62, chestD * 0.5 + 0.045);
+    torso.add(gem);
   }
 
-  // Mira floating cyan shoulder orbs
+  // Mira floating cyan shoulder orbs (subtle rim light behind shoulders so face never blows out)
   let orbs: THREE.Mesh[] | undefined;
   if (spec.orbs) {
     const orbMat = new THREE.MeshStandardMaterial({
       color: spec.orbs,
       emissive: spec.orbs,
-      emissiveIntensity: 3.2,
-      roughness: 0.1,
+      emissiveIntensity: 2.6,
+      roughness: 0.12,
     });
     orbs = [];
     for (const sx of [-1, 1]) {
-      const o = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 18), orbMat);
-      o.position.set(sx * 0.68, chestH + 0.12, 0.15);
+      const o = new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 18), orbMat);
+      o.position.set(sx * 0.72, chestH + 0.18, -0.05);
       torso.add(o);
       orbs.push(o);
     }
-    const oLight = new THREE.PointLight(spec.orbs, 2.2, 4.5);
-    oLight.position.set(0, chestH + 0.2, 0.5);
+    const oLight = new THREE.PointLight(spec.orbs, 0.48, 3.6);
+    oLight.position.set(0, chestH + 0.35, -0.45);
     torso.add(oLight);
   }
 

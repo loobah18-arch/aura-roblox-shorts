@@ -8,21 +8,27 @@ export type WorldHandles = {
   runeRing: THREE.Group;
   kaiAura: THREE.Mesh;
   debris: { mesh: THREE.Mesh; seed: DebrisSeed }[];
-  lightningA: THREE.Line;
-  lightningB: THREE.Line;
+  lightningA: THREE.Group;
+  lightningB: THREE.Group;
   emberPts: THREE.Points;
   emberBase: Float32Array;
   circleLight: THREE.PointLight;
   update: (t: number, stompT: number, footAura: boolean, lightA: number, lightB: number) => void;
 };
 
-function makeLightningLine(points: [number, number, number][], color: string): THREE.Line {
-  const geo = new THREE.BufferGeometry().setFromPoints(
-    points.map((p) => new THREE.Vector3(p[0], p[1], p[2]))
-  );
-  const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0 });
-  const line = new THREE.Line(geo, mat);
-  return line;
+function makeLightningBolt(points: [number, number, number][], color: string): THREE.Group {
+  const grp = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0 });
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = new THREE.Vector3(...points[i]);
+    const b = new THREE.Vector3(...points[i + 1]);
+    const dv = b.clone().sub(a);
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, dv.length(), 6), mat);
+    seg.position.copy(a.clone().add(b).multiplyScalar(0.5));
+    seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dv.clone().normalize());
+    grp.add(seg);
+  }
+  return grp;
 }
 
 export function buildArenaWorld(): WorldHandles {
@@ -168,24 +174,24 @@ export function buildArenaWorld(): WorldHandles {
     return { mesh, seed };
   });
 
-  // Sky lightning bolts
-  const lightningA = makeLightningLine(
+  // Thick 3D sky lightning bolts (WebGL Line clamps to 1px!)
+  const lightningA = makeLightningBolt(
     [
-      [-7, 24, -15],
-      [-5.5, 18, -14.5],
-      [-6.8, 13, -14],
-      [-4.2, 8, -13.5],
-      [-5.4, 3, -13],
+      [-7, 24, -14],
+      [-4.8, 17.5, -13.5],
+      [-6.5, 12.5, -13],
+      [-3.8, 7.5, -12.5],
+      [-5.2, 2.5, -12],
     ],
-    '#d8ecff'
+    '#e4f2ff'
   );
-  const lightningB = makeLightningLine(
+  const lightningB = makeLightningBolt(
     [
-      [6, 25, -15],
-      [4.2, 19, -14.5],
-      [6.2, 13.5, -14],
-      [3.5, 8.5, -13.5],
-      [4.8, 2.5, -13],
+      [6.2, 24, -14],
+      [4.0, 18.5, -13.5],
+      [6.0, 13.0, -13],
+      [3.4, 8.0, -12.5],
+      [4.9, 2.5, -12],
     ],
     '#ffe99a'
   );
@@ -230,8 +236,12 @@ export function buildArenaWorld(): WorldHandles {
     }
 
     // Lightning opacity
-    (lightningA.material as THREE.LineBasicMaterial).opacity = lightA;
-    (lightningB.material as THREE.LineBasicMaterial).opacity = lightB;
+    lightningA.children.forEach((c) => {
+      ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = lightA;
+    });
+    lightningB.children.forEach((c) => {
+      ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = lightB;
+    });
 
     // Rising embers
     const attr = emberPts.geometry.getAttribute('position') as THREE.BufferAttribute;

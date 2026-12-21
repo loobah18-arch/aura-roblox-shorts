@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       blender_samples:
-        description: "Cycles samples per frame (18 = crisp + fast with OpenImageDenoise)"
+        description: "Cycles samples per frame (10 @ 540x960->1080x1920 w/ OIDN is ~12x faster on free CPU)"
         required: false
-        default: "18"
+        default: "10"
         type: string
       run_threejs:
         description: "Run Engine A (Three.js + Remotion)"
@@ -155,7 +155,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -184,13 +184,13 @@ jobs:
           fi
           /opt/blender-4.2.3/blender --version
           pip install -q pillow
-      - name: Render shard frames (${{ matrix.shard }}/10) + Playfair captions
+      - name: Render shard frames (${{ matrix.shard }}/15) + Playfair captions
         env:
           SHARD: ${{ matrix.shard }}
-          SAMPLES: ${{ github.event.inputs.blender_samples || '18' }}
+          SAMPLES: ${{ github.event.inputs.blender_samples || '10' }}
         run: |
-          START=$(( SHARD * 30 ))
-          END=$(( START + 29 ))
+          START=$(( SHARD * 20 ))
+          END=$(( START + 19 ))
           echo "Blender shard $SHARD: frames ${START}-${END} (samples=$SAMPLES)"
           mkdir -p raw_frames cap_frames shards
           /opt/blender-4.2.3/blender --background --python engine_blender/render_scene.py -- \
@@ -199,7 +199,7 @@ jobs:
           python3 engine_blender/overlay_captions.py \
             --timings work/timings.json --frames-dir raw_frames --out-dir cap_frames
           ffmpeg -y -v error -framerate 30 -start_number "$START" -i "cap_frames/frame_%05d.png" \
-            -frames:v 30 -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
+            -frames:v 20 -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
             "shards/part_$(printf '%02d' "$SHARD").mp4"
           ls -lh shards/
       - uses: actions/upload-artifact@v4

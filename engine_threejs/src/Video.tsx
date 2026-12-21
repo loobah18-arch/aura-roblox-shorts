@@ -72,7 +72,7 @@ const AuraScene: React.FC<SceneProps> = ({ frame, fps }) => {
     });
 
     kai.group.position.set(0, 0, 0);
-    king.group.position.set(0, 0, -5.2);
+    king.group.position.set(-0.25, 0, -6.2);
     mira.group.position.set(2.85, 0, -0.7);
     mira.group.rotation.y = -0.55;
 
@@ -182,39 +182,42 @@ const AuraScene: React.FC<SceneProps> = ({ frame, fps }) => {
 
   switch (shot.camera) {
     case 'topdown':
-      pos = [lerp(0.6, 0.0, st), lerp(10.8, 8.2, st), lerp(4.8, 3.6, st)];
-      tgt = [0, 0.4, -0.8];
+      pos = [lerp(0.6, 0.0, st), lerp(11.4, 8.8, st), lerp(5.2, 3.8, st)];
+      tgt = [0, 0.4, -1.0];
       fov = lerp(52, 46, st);
       break;
     case 'king_cu':
-      pos = [lerp(0.8, 0.25, st), lerp(6.8, 7.6, st), lerp(0.9, -0.3, st)];
-      tgt = [0, 8.1, -5.2];
-      fov = lerp(42, 34, st);
+      // Show FULL golden candle crown + glowing eyes + stone beard + royal shoulders!
+      pos = [lerp(0.9, 0.35, st), lerp(8.5, 8.8, st), lerp(2.8, 1.4, st)];
+      tgt = [-0.25, 9.0, -6.2];
+      fov = lerp(48, 42, st);
       break;
     case 'kai_cu':
-      pos = [lerp(0.4, 0.12, st), lerp(2.08, 2.02, st), lerp(2.75, 2.18, st)];
-      tgt = [0, 2.02, 0];
-      fov = lerp(38, 33, st);
+      pos = [lerp(0.45, 0.16, st), lerp(2.05, 2.02, st), lerp(3.4, 2.85, st)];
+      tgt = [0, 1.92, 0];
+      fov = lerp(40, 36, st);
       break;
     case 'stomp_low':
-      pos = [lerp(2.4, 2.0, st), lerp(0.62, 0.85, st), lerp(0.6, 1.8, st)];
-      tgt = [0.2, 1.4, -4.4];
-      fov = 56;
+      // Show defiant Kai + King's slamming boot + bursting slabs + sky lightning!
+      pos = [lerp(3.6, 3.1, st), lerp(1.35, 1.55, st), lerp(3.2, 4.1, st)];
+      tgt = [-0.15, 2.2, -3.5];
+      fov = 58;
       break;
     case 'mira_cu':
-      pos = [lerp(1.75, 1.9, st), lerp(1.98, 1.94, st), lerp(1.85, 1.42, st)];
-      tgt = [2.85, 1.92, -0.7];
-      fov = lerp(39, 34, st);
+      pos = [lerp(1.4, 1.65, st), lerp(1.98, 1.94, st), lerp(2.3, 1.85, st)];
+      tgt = [2.85, 1.88, -0.7];
+      fov = lerp(42, 37, st);
       break;
     case 'kai_low':
-      pos = [lerp(-0.55, -0.25, st), lerp(0.75, 1.15, st), lerp(3.1, 2.45, st)];
-      tgt = [0, 1.85, 0];
-      fov = lerp(46, 38, st);
+      // Show igniting amber ring at Kai's boots + hero grin!
+      pos = [lerp(-0.65, -0.30, st), lerp(0.85, 1.20, st), lerp(4.1, 3.3, st)];
+      tgt = [0, 1.35, 0];
+      fov = lerp(48, 42, st);
       break;
     case 'wide_shock':
-      pos = [lerp(0.4, 0.0, st), lerp(2.1, 4.4, st), lerp(4.8, 9.2, st)];
-      tgt = [0, 3.6, -2.8];
-      fov = lerp(52, 58, st);
+      pos = [lerp(0.4, 0.0, st), lerp(2.4, 4.8, st), lerp(5.8, 10.6, st)];
+      tgt = [-0.1, 4.2, -3.4];
+      fov = lerp(54, 60, st);
       break;
   }
 

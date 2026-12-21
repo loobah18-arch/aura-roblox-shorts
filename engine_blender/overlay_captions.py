@@ -59,6 +59,8 @@ def main():
         shot = next((s for s in shots if s["start"] <= t < s["end"]), shots[-1])
 
         img = Image.open(os.path.join(args.frames_dir, fn)).convert("RGBA")
+        if img.size != (1080, 1920):
+            img = img.resize((1080, 1920), Image.Resampling.LANCZOS)
         W, H = img.size
         overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(overlay)

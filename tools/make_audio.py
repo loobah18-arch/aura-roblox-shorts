@@ -276,8 +276,8 @@ def main():
     final_wav_path = os.path.join(args.out_dir, "audio.wav")
     sf.write(raw_mix_path, np.clip(mix, -0.99, 0.99), SR)
 
-    # 2-pass linear loudnorm to match the 3 Aura reference reels (-14.1 LUFS, TP -1.5 dB)
-    chain = "alimiter=limit=0.84:attack=5:release=50,loudnorm=I=-14.1:TP=-1.5:LRA=7"
+    # 2-pass linear loudnorm slightly hot so final AAC MP4 lands right at -14.1 LUFS (matching Aura refs)
+    chain = "alimiter=limit=0.92:attack=5:release=50,loudnorm=I=-13.3:TP=-1.2:LRA=7"
     p = subprocess.run(
         ["ffmpeg", "-hide_banner", "-nostats", "-i", raw_mix_path, "-af", f"{chain}:print_format=json", "-f", "null", "-"],
         capture_output=True, text=True, check=True,
@@ -287,8 +287,8 @@ def main():
     jend = txt.rfind("}") + 1
     stats = json.loads(txt[jstart:jend])
     ln2 = (
-        f"alimiter=limit=0.84:attack=5:release=50,"
-        f"loudnorm=I=-14.1:TP=-1.5:LRA=7:"
+        f"alimiter=limit=0.92:attack=5:release=50,"
+        f"loudnorm=I=-13.3:TP=-1.2:LRA=7:"
         f"measured_I={stats['input_i']}:measured_TP={stats['input_tp']}:"
         f"measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}:"
         f"offset={stats['target_offset']}:linear=true"
