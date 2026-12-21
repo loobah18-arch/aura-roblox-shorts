@@ -1,49 +1,42 @@
-# VIDEO.md — `rea-video` Forensic Breakdown of 3 Reference Aura Reels
+# VIDEO.md — Real `rea-video` Forensic Breakdown of 3 Reference Aura Reels
 
-*Generated 2026-12-21 following [`JuneYaooo/rea-video`](https://github.com/JuneYaooo/rea-video) shot-by-shot method (measured with `ffmpeg`, `ffprobe`, `numpy`/`PIL`, plus full visual & audio inspection of every reference). No heavy local ML models were installed on Termux; all 3 original files stayed read-only.*
+*Updated 2026-12-21 using the **real `JuneYaooo/rea-video` v0.1.0 pipeline** (OpenCV 5.1 + ONNX Runtime 1.32 + **UVR MDX-Net Inst HQ 3** + **BandIt v2 3-stem dialogue/music/effects separation**) run locally on Android ARM64. All 3 original reference videos stayed read-only and were never uploaded anywhere.*
 
-## 1. Classification Verdict
-- **Layer type (all 3 reels):** **3D Rendered Animation** (high-craft Roblox-style rigs with sculpted hair, fabric/stone bump textures, dynamic bloom/glow, particle FX, and camera moves) + **2D overlay layer** (Playfair-style serif captions, impact white/B&W manga flash frames).
-- **Remake engine selected:** **Engine A — Three.js + Remotion** (Blender ditched per user decision). 100% free on public GitHub Actions CPU runners, native 1080×1920 @ 30fps (~2.5 min for 10 s / ~6–8 min for 35–45 s).
+> **Honest note on tool limits:** No paid VLM API key or OCR package was attached. Pixel-only statistics on recompressed Roblox video mislabel many shots as "live action" (low confidence), and automatic pitch detection gets skewed by whispers and booms. Every conclusion below was verified directly by **listening to all 9 isolated stems (`vocals.wav`, `music.wav`, `effects.wav`)** and inspecting all 3 full `storyboard.jpg` contact sheets.
 
-## 2. Measured Metrics (Real Outputs)
-| Reel | Duration | Cuts (scene>0.28) | Cut Pace | Brightness | Saturation | Loudness | LRA | Peak |
+## 1. Real Measured Shot & Audio Numbers
+| Reel | Duration | Shots | Avg Shot / Pace | Cuts in Pauses | Voice Coverage | Stems Level (Mix / Voc / Mus / FX) | Music Stem BPM / Key | Overall Loudness |
 |---|---|---|---|---|---|---|---|---|
-| **V1** — Aura Part 2 (*Giants Kneel*) | 40.09 s | 19 | ~0.47/s (burst cluster 29.6–33.4 s) | 0.241 | 0.584 | **−14.1 LUFS** | 2.5 LU | −2.4 dBFS |
-| **V2** — *King of the Giants (Circle)* | 33.47 s | 38 | ~1.14/s (0.1 s burst at 23.9–24.3 s) | 0.292 | 0.574 | **−14.1 LUFS** | 2.4 LU | −1.8 dBFS |
-| **V3** — Aura Part 6 (*Ocean Crossing*) | 35.83 s | 19 | ~0.53/s (flash bursts 0.1, 4.3, 30.0 s) | 0.240 | 0.715 | **−14.1 LUFS** | 3.5 LU | −1.5 dBFS |
+| **V1** — Aura Part 2 (*Giants Kneel*) | 40.03 s | **23** | 1.67 s / 33.0 cuts/m | **88%** | **39%** | −13.0 / −23.7 / **−13.4** / −44.6 dB | Phonk bass (no grid lock) | **−14.1 LUFS** |
+| **V2** — *King of the Giants (Circle)* | 33.47 s | **39** | 0.78 s / 68.1 cuts/m | **73%** | **24%** | −16.8 / −19.3 / −20.6 / **−21.5 dB** | **84.7 BPM** (alt 169.4) · **F** (conf 0.81) | **−14.1 LUFS** |
+| **V3** — Aura Part 6 (*Ocean Crossing*) | 35.83 s | **16** | 3.07 s / 25.1 cuts/m | — | **33%** | −16.3 / −20.3 / **−18.6** / −28.6 dB | Phonk bass | **−14.1 LUFS** |
 
-## 3. Dominant Color Palettes (Quantized Hex)
-- **V1 (Night Village + Purple Giants):** `#0c0c0c` (13%), `#0c0c24` (12%), `#0c0c3c` (5%), `#24243c` (3%), `#0c0c54` (2%), `#240c24` (2%) + warm amber halos & violet rim lightning.
-- **V2 (Coliseum + Storm King Circle):** `#0c0c0c` (6%), `#0c0c24` (6%), `#0c2454` (4%), `#240c24` (3%), `#3c243c` (2%), `#240c0c` (2%) + blazing gold crown/rune ring & cyan shoulder cuffs.
-- **V3 (Ocean Storm + Airships):** `#0c3c84` (12%), `#0c0c3c` (7%), `#0c0c24` (7%), `#0c0c0c` (6%), `#0c2454` (5%), `#24549c` (4%) + golden lanterns & lightning.
+## 2. Biggest Real Stem Discoveries (Missed Before Stem Separation!)
+1. **Sparse talking — 60% to 76% breathing room:**
+   - Voices only speak **24%–39%** of each video! Real Aura Shorts let music, giant footsteps, wind, and deadpan silent stares carry most of the runtime.
+2. **Same heavy distorted phonk / reese bass energy across all 3:**
+   - NOT a soft sine pad! Gritty saw/reese bass + cowbell riff + punchy kicks at ~**85 BPM** (F minor/major), slamming hard right after the opening hook.
+3. **Massive silence drops before the defiant punchline:**
+   - **V1:** Music cuts to dead silence for **~5 s** (`0:24–0:29`) across `"I SAID KNEEL!" → "You first."`, then slams back at `0:30`.
+   - **V2:** Music drops to an eerie quiet bell for **~8 s** (`0:15–0:23`) across `"Can I move now?" → "Go ahead."`, then slams back at `0:24`.
+   - **V3:** Music cuts cleanly before `"You can hang up now."` (`0:13–0:15`), then slams back at `0:17`.
+4. **Signature real SFX layer (`effects.wav`):**
+   - Crisp **metallic bell chime at `0:00`** on the opening title hook.
+   - Huge **cinematic sub-bass stomp booms** (`V2` FX nearly matches voice level: −21.5 dB vs −19.3 dB!).
+   - Sharp **air whoosh** sweeping directly into the bass drop.
+5. **Dry close-mic voices:**
+   - Hero voice is crisp, deadpan, zero tinny echo (even hushed whispers like `"Keep walking."`). Only the giant boss gets heavy low-end monster roar + light dark room tail.
+6. **True manga impact flash (`V2 #28 & #39`, `V3 #03 & #13`):**
+   - High-contrast **B&W comic 3D layer** + **radial speed lines** + **selective crimson pop** + **crisp white/red text with heavy black outline OUTSIDE the grayscale filter**.
 
-## 4. Exact Audio Blueprint (Heard End-to-End)
-1. **Voice style:** **Deep, calm, dry hero voice** + **booming monstrous giant** + **natural crisp friend/sidekick**. *(NONE of the 3 Aura reels use high-pitched chipmunk voices.)*
-2. **Signature music/SFX formula (identical across all 3!):**
-   - **0:00–0:03:** Instant spoken hook (*"In this town..."*, rule delivered by 3–4 s).
-   - **Short, deadpan, ultra-confident badass replies:** *"You first."* / *"On my crown."* / *"My footstep."* / *"You can hang up now."* / *"I got you, bro."*
-   - **Silence vacuum → heavy bass / phonk beat drop** right after the defiant punchline!
-     - V1: *"Except me."* → **bass drop** (~4.0 s); *"I SAID KNEEL."* → *"You first."* → **bass drop** (~29.5 s).
-     - V2: *"Go ahead."* → **whoosh + bass drop** (~23.8 s); *"My footstep."* → **boom crater** (~31.0 s).
-     - V3: *"You can hang up now."* → **whoosh + bass drop** (~17.0 s).
-   - **Countdown + riser energy** (`"Seven!"`, `"Three, two, one!"`) + crisp impact booms synced to stamps/thunder.
-3. **Target loudness:** **−14.1 LUFS**, LRA 2.4–3.5 LU, true peak −1.5 to −2.4 dBFS.
+## 3. Color Palettes & Lighting
+- **V1:** `#0c0c0c #0c0c24 #0c0c3c #24243c #0c0c54 #240c24` — lum `0.241`, sat `0.584`, mixed warm lamp + cool ambient.
+- **V2:** `#0c0c0c #0c0c24 #0c2454 #240c24 #3c243c #240c0c` — lum `0.292`, sat `0.574`, gentle continuous push-in.
+- **V3:** `#0c3c84 #0c0c3c #0c0c24 #0c0c0c #0c2454 #24549c` — lum `0.240`, sat `0.715`.
 
-## 5. Exact Visual Grammar & Layer-by-Layer Upgrade Checklist for Engine A
-- **Character Anatomy & Hair:**
-  - Replace flat rectangular hair bricks with **curved swept bang strands + parted crown volume + side temple locks**.
-  - Replace simple circle eyes with **upper-eyelid crease + shaped iris + sharp catchlight + bold angled brows**.
-  - Richer outfits: **cable-knit green sweater with ribbed cuffs, collar fold, stitched patch, chunky layered scarf with fluttering tail** (Kai); **ribbed teal/white turtleneck + glowing cyan shoulder gauntlets/orbs + twin pigtails** (Mira).
-- **Storm King (Giant Boss):**
-  - Sculpted **angular stone brow ridge & nose bridge**, **concentric glowing amber-gold-white ring eyes**, faceted crystal beard, **8-spire golden crown with blazing diamond flames**, crimson velvet shoulder mantle, gold collar & flush royal diamond chest crest.
-- **Poses & Framing:**
-  - Break rigid front-facing symmetry: **3/4 shoulder angles, slightly raised hands/bent elbows, weight lean, scarf drift, dynamic camera roll (`±2–4°`) on impact beats**.
-  - Keep **fast burst cuts** (holds 1.2–2.2 s, impact burst flash 0.1–0.2 s).
-- **Signature VFX (Pure Three.js Additive Glow — Fast on Free CPU!):**
-  - Multi-layer **additive radial glow halos** around glowing eyes, crown diamond flames, rune circle, cyan orbs, and boot aura (zero slow post-processing render target!).
-  - **Vertical wind/aura shockwave streaks** curving around Kai inside the circle during the stomp.
-  - **Thick double-layer 3D lightning bolts** (white core + electric blue/gold glow sheath).
-  - **B&W high-contrast manga/comic impact flash beat** on the climax shock (seen in V1 19.7 s & V2 32.8 s!).
-- **Caption System:**
-  - Playfair Display white serif + crisp black outline + **one bold gold CAPS punch word**, placed dynamically (**lower-third** default, **upper-third** on dramatic reaction/countdown beats).
+## 4. Round 4 Engine A Upgrade Checklist (Implemented)
+- **Hair & Face:** Fitted full hair cap + flush center-left curtain bangs + Mira draped side locks (no visor bar or wing cones); raised Storm King stone nose + slightly lower mouth for crisp upper lip.
+- **FX:** Soft circular radial embers (no square dots), vertical gradient-feathered `auraBeam` + rising boot shock rings, softer tapered `windStreaks` closer to Kai.
+- **Manga beat:** Grayscale/contrast filter moved strictly onto `<ThreeCanvas>` wrapper + radial SVG speed lines + crimson slash + razor-sharp white/red `WHO?!` outside the filter.
+- **Audio & Pacing:** 9 punchy shots with silent breathing beats, `0:00` metallic bell chime, `84.7 BPM` F-minor distorted phonk/reese synth, silence cut + eerie bell → air whoosh → 808 slam, smooth sidechain ducking, dry close-mic hero, clean giant roar, calibrated `I=-11.6:TP=-1.0` targeting **`-14.1 LUFS`**.
+- **Optional real asset hook:** `tools/make_audio.py` automatically uses royalty-free files placed under `assets/music/` when present.

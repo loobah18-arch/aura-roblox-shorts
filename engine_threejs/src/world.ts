@@ -3,10 +3,45 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { fabricMat, makeGlowSprite } from './robloxRig';
 import { DebrisSeed, evalDebris, makeDebrisSeeds } from './sceneData';
 
+function makeVerticalFadeTex(topHex: string, midHex: string, peakAlpha = 1.0): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.0, 'rgba(0,0,0,0.0)');
+  grad.addColorStop(0.35, topHex + Math.round(peakAlpha * 110).toString(16).padStart(2, '0'));
+  grad.addColorStop(0.75, midHex + Math.round(peakAlpha * 235).toString(16).padStart(2, '0'));
+  grad.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeSoftDotTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(32, 32, 1, 32, 32, 30);
+  grad.addColorStop(0.0, 'rgba(255,248,210,1.0)');
+  grad.addColorStop(0.32, 'rgba(255,190,70,0.85)');
+  grad.addColorStop(0.72, 'rgba(255,120,20,0.22)');
+  grad.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export type WorldHandles = {
   group: THREE.Group;
   runeRing: THREE.Group;
   kaiAura: THREE.Mesh;
+  auraRings: THREE.Mesh[];
   auraFlare: THREE.Sprite;
   auraBeam: THREE.Mesh;
   windStreaks: THREE.Mesh[];
@@ -209,27 +244,30 @@ export function buildArenaWorld(): WorldHandles {
     fissures.push(fis);
   }
 
-  // Vertical wind/aura shockwave streaks whipping around Kai inside the circle (from V2 5.7s/8.5s!)
+  // Soft tapered wind/aura wisps curving closely around Kai (NO thick white sticks in front of lens!)
+  const wispTex = makeVerticalFadeTex('#fff4cf', '#ffcf66', 0.9);
   const windStreaks: THREE.Mesh[] = [];
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
     const st = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.05, 1.8 + rnd() * 1.4, 5),
+      new THREE.PlaneGeometry(0.11, 1.5 + rnd() * 1.1),
       new THREE.MeshBasicMaterial({
-        color: i % 2 === 0 ? '#ffffff' : '#ffd87a',
+        map: wispTex,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        side: THREE.DoubleSide,
       })
     );
-    const rr = 1.15 + rnd() * 0.75;
-    st.position.set(Math.cos(a) * rr, 1.6, Math.sin(a) * rr);
+    const rr = 0.85 + rnd() * 0.65;
+    st.position.set(Math.cos(a) * rr, 1.2, Math.sin(a) * rr);
+    st.rotation.y = -a + Math.PI / 2;
     group.add(st);
     windStreaks.push(st);
   }
 
-  // Kai's igniting amber foot aura + rising aura beam + additive flare sprite
+  // Kai's igniting amber foot aura + feathered vertical aura shimmer + rising rings (NO boxy cylinder!)
   const kaiAura = new THREE.Mesh(
     new THREE.RingGeometry(0.55, 1.25, 40),
     new THREE.MeshBasicMaterial({
@@ -245,14 +283,33 @@ export function buildArenaWorld(): WorldHandles {
   kaiAura.position.set(0, 0.06, 0);
   group.add(kaiAura);
 
-  const auraFlare = makeGlowSprite('#ff9922', 2.8, 0.0);
-  auraFlare.position.set(0, 0.35, 0.25);
+  const auraRings: THREE.Mesh[] = [];
+  for (let i = 0; i < 2; i++) {
+    const rg = new THREE.Mesh(
+      new THREE.TorusGeometry(0.88 + i * 0.25, 0.045, 8, 40),
+      new THREE.MeshBasicMaterial({
+        color: i === 0 ? '#ffd866' : '#ff9922',
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    rg.rotation.x = Math.PI / 2;
+    rg.position.set(0, 0.25 + i * 0.85, 0);
+    group.add(rg);
+    auraRings.push(rg);
+  }
+
+  const auraFlare = makeGlowSprite('#ffaa33', 2.8, 0.0);
+  auraFlare.position.set(0, 0.45, 0.25);
   group.add(auraFlare);
 
+  const beamTex = makeVerticalFadeTex('#ffaa22', '#ff8811', 0.55);
   const auraBeam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.95, 1.35, 4.6, 20, 1, true),
+    new THREE.CylinderGeometry(1.15, 0.85, 3.8, 28, 1, true),
     new THREE.MeshBasicMaterial({
-      color: '#ff9d22',
+      map: beamTex,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -260,7 +317,7 @@ export function buildArenaWorld(): WorldHandles {
       side: THREE.DoubleSide,
     })
   );
-  auraBeam.position.set(0, 2.3, 0);
+  auraBeam.position.set(0, 1.9, 0);
   group.add(auraBeam);
 
   // 36 spinning ballistic rock debris slabs
@@ -296,8 +353,9 @@ export function buildArenaWorld(): WorldHandles {
   );
   group.add(lightningA, lightningB);
 
-  // Rising golden embers
-  const emberCount = 150;
+  // Soft circular rising golden embers (NO ugly square WebGL dots!)
+  const dotTex = makeSoftDotTex();
+  const emberCount = 130;
   const emberBase = new Float32Array(emberCount * 3);
   const emberPos = new Float32Array(emberCount * 3);
   for (let i = 0; i < emberCount; i++) {
@@ -310,10 +368,11 @@ export function buildArenaWorld(): WorldHandles {
   const emberPts = new THREE.Points(
     emberGeo,
     new THREE.PointsMaterial({
-      color: '#ffca5a',
-      size: 0.18,
+      map: dotTex,
+      color: '#ffd06a',
+      size: 0.22,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.9,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
@@ -343,32 +402,42 @@ export function buildArenaWorld(): WorldHandles {
       (f.material as THREE.MeshBasicMaterial).opacity = fisAlpha * 0.78;
     });
 
-    // Whipping vertical wind streaks around Kai
+    // Soft swirling wind wisps around Kai
     windStreaks.forEach((st, i) => {
       const mat = st.material as THREE.MeshBasicMaterial;
       if (windAura) {
-        mat.opacity = 0.55 + Math.sin(t * 20 + i) * 0.25;
-        const a = (i / windStreaks.length) * Math.PI * 2 + t * 5.2;
-        const rr = 1.2 + (i % 3) * 0.28;
-        st.position.set(Math.cos(a) * rr, 0.9 + ((t * 6.0 + i * 0.7) % 3.2), Math.sin(a) * rr);
+        mat.opacity = 0.42 + Math.sin(t * 16 + i) * 0.20;
+        const a = (i / windStreaks.length) * Math.PI * 2 + t * 4.4;
+        const rr = 0.88 + (i % 3) * 0.25;
+        st.position.set(Math.cos(a) * rr, 0.75 + ((t * 5.2 + i * 0.65) % 2.6), Math.sin(a) * rr);
+        st.rotation.y = -a + Math.PI / 2;
       } else {
         mat.opacity = 0;
       }
     });
 
-    // Boot aura + flare + rising beam
+    // Boot aura + flare + feathered beam + rising shock rings
     const aMat = kaiAura.material as THREE.MeshBasicMaterial;
     const bMat = auraBeam.material as THREE.MeshBasicMaterial;
     if (footAura) {
-      aMat.opacity = 0.95;
-      const sc = 1.0 + Math.sin(t * 14) * 0.18;
+      aMat.opacity = 0.92;
+      const sc = 1.0 + Math.sin(t * 14) * 0.16;
       kaiAura.scale.set(sc, sc, 1);
-      (auraFlare.material as THREE.SpriteMaterial).opacity = 0.78 + Math.sin(t * 16) * 0.14;
-      bMat.opacity = 0.16 + Math.sin(t * 12) * 0.05;
+      (auraFlare.material as THREE.SpriteMaterial).opacity = 0.72 + Math.sin(t * 14) * 0.14;
+      bMat.opacity = 0.24 + Math.sin(t * 10) * 0.06;
+      auraRings.forEach((rg, idx) => {
+        const ph = (t * 1.45 + idx * 0.5) % 1.0;
+        rg.position.y = 0.18 + ph * 2.15;
+        rg.scale.setScalar(0.85 + ph * 0.55);
+        (rg.material as THREE.MeshBasicMaterial).opacity = (1.0 - ph) * 0.75;
+      });
     } else {
       aMat.opacity = 0;
       (auraFlare.material as THREE.SpriteMaterial).opacity = 0;
       bMat.opacity = 0;
+      auraRings.forEach((rg) => {
+        (rg.material as THREE.MeshBasicMaterial).opacity = 0;
+      });
     }
 
     // Lightning opacity (both core & glow sheath!)
@@ -395,6 +464,7 @@ export function buildArenaWorld(): WorldHandles {
     group,
     runeRing,
     kaiAura,
+    auraRings,
     auraFlare,
     auraBeam,
     windStreaks,

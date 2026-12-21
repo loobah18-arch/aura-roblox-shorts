@@ -127,15 +127,15 @@ jobs:
           ffmpeg -y -v error -f concat -safe 0 -i concat.txt -i work/audio.wav \
             -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -r 30 \
             -c:a aac -b:a 192k -ar 44100 -shortest -movflags +faststart \
-            out/aura_r3_10s.mp4
-          python3 tools/measure_video.py out/aura_r3_10s.mp4 --label "Engine A Round 3 (Three.js + rea-video)" --out out/stats.json
-          ffmpeg -y -v error -i out/aura_r3_10s.mp4 -vf "fps=1,scale=270:480,tile=5x2:padding=4:margin=4" -frames:v 1 out/contact_sheet.jpg
-          # Also grab exact climax manga-flash frame at 8.72s!
-          ffmpeg -y -v error -ss 8.72 -i out/aura_r3_10s.mp4 -frames:v 1 -vf "scale=540:960" out/manga_beat.jpg
+            out/aura_r4_10s.mp4
+          python3 tools/measure_video.py out/aura_r4_10s.mp4 --label "Engine A Round 4 (Three.js + real rea-video stems)" --out out/stats.json
+          ffmpeg -y -v error -i out/aura_r4_10s.mp4 -vf "fps=1,scale=270:480,tile=5x2:padding=4:margin=4" -frames:v 1 out/contact_sheet.jpg
+          MANGA_T=$(python3 -c "import json; shots=json.load(open('work/timings.json'))['story']['shots']; m=[s['manga_flash'] for s in shots if 'manga_flash' in s]; print(round(m[0]+0.12,2) if m else 8.68)")
+          ffmpeg -y -v error -ss "$MANGA_T" -i out/aura_r4_10s.mp4 -frames:v 1 -vf "scale=540:960" out/manga_beat.jpg
           ls -lh out/
       - uses: actions/upload-artifact@v4
         with:
-          name: aura-threejs-r3
+          name: aura-threejs-r4
           path: out/
           retention-days: 14
           if-no-files-found: error

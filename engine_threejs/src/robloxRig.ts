@@ -366,7 +366,7 @@ export function paintFace(
   }
 
   // Mouth (expression + lip sync)
-  const my = H * 0.74;
+  const my = H * (opts.isKing ? 0.77 : 0.74);
   const open = Math.max(0, Math.min(1, opts.talk));
   if (open > 0.14) {
     const mh = 11 + open * 28;
@@ -732,12 +732,12 @@ export function buildRobloxRig(spec: RigSpec): RigHandles {
   let flameHalos: THREE.Sprite[] | undefined;
   if (isKing) {
     const stoneMat = fabricMat('#596075', 'stone', { rep: 2, bump: 0.045 });
-    // Sculpted stone nose bridge & brow ridge
-    const nose = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.24, 0.14, 2, 0.03), stoneMat);
-    nose.position.set(0, headSize * 0.44, headSize * 0.5 + 0.04);
+    // Sculpted stone nose bridge & brow ridge (keeps a fierce clean gap above the mouth!)
+    const nose = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.16, 0.13, 2, 0.03), stoneMat);
+    nose.position.set(0, headSize * 0.51, headSize * 0.5 + 0.035);
     head.add(nose);
-    const brow = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.10, 0.14, 2, 0.02), stoneMat);
-    brow.position.set(0, headSize * 0.65, headSize * 0.5 + 0.04);
+    const brow = new THREE.Mesh(new RoundedBoxGeometry(0.78, 0.095, 0.13, 2, 0.02), stoneMat);
+    brow.position.set(0, headSize * 0.67, headSize * 0.5 + 0.038);
     head.add(brow);
 
     eyeGlowMat = new THREE.MeshStandardMaterial({
@@ -814,54 +814,78 @@ export function buildRobloxRig(spec: RigSpec): RigHandles {
     cLight.position.set(0, headSize + 0.72, 0.3);
     head.add(cLight);
   } else {
-    // Sculpted layered Roblox-Aura hair (NO boxy brick!)
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(headSize * 0.62, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    // Full fitted hair cap (sits flush around top, back & temples — NO floating visor bar!)
+    const capW = headSize + 0.10;
+    const capTop = new THREE.Mesh(
+      new RoundedBoxGeometry(capW, headSize * 0.34, headSize + 0.09, 3, 0.11),
       hairMat
     );
-    dome.scale.set(1.06, 0.78, 1.06);
-    dome.position.set(0, headSize * 0.70, -0.02);
-    dome.castShadow = true;
-    head.add(dome);
+    capTop.position.set(0, headSize * 0.90, -0.02);
+    capTop.castShadow = true;
+    head.add(capTop);
 
-    // Swept parted side locks + flowing bangs fanning over forehead
-    const bangCfg = [
-      { x: -0.26, y: 0.62, z: 0.28, rz: 0.42, rx: 0.22, sx: 0.14, sy: 0.24 },
-      { x: -0.14, y: 0.66, z: 0.34, rz: 0.24, rx: 0.18, sx: 0.14, sy: 0.22 },
-      { x: 0.02, y: 0.68, z: 0.35, rz: -0.14, rx: 0.20, sx: 0.15, sy: 0.18 },
-      { x: 0.16, y: 0.65, z: 0.34, rz: -0.32, rx: 0.18, sx: 0.15, sy: 0.23 },
-      { x: 0.28, y: 0.60, z: 0.28, rz: -0.46, rx: 0.22, sx: 0.14, sy: 0.26 },
-    ];
-    for (const b of bangCfg) {
-      const tuft = new THREE.Mesh(new THREE.ConeGeometry(b.sx * 0.72, b.sy * 1.4, 5), hairMat);
-      tuft.position.set(b.x, b.y, b.z);
-      tuft.rotation.set(Math.PI + b.rx, 0, b.rz);
-      head.add(tuft);
+    // Crown volume dome hugging capTop cleanly (pulled slightly back so it never juts over brows)
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(headSize * 0.55, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      hairMat
+    );
+    crown.scale.set(1.06, 0.68, 1.02);
+    crown.position.set(0, headSize * 0.80, -0.05);
+    crown.castShadow = true;
+    head.add(crown);
+
+    // Back hair shell
+    const backH = spec.id === 'mira' ? headSize * 1.05 : headSize * 0.82;
+    const back = new THREE.Mesh(new RoundedBoxGeometry(capW, backH, 0.24, 3, 0.10), hairMat);
+    back.position.set(0, headSize * 0.92 - backH * 0.5, -headSize * 0.42);
+    head.add(back);
+
+    // Tapered side hair framing the cheeks flush against the head
+    for (const sx of [-1, 1]) {
+      const sideH = spec.id === 'mira' ? headSize * 0.92 : headSize * 0.48;
+      const side = new THREE.Mesh(new RoundedBoxGeometry(0.14, sideH, headSize * 0.56, 3, 0.06), hairMat);
+      side.position.set(sx * (headSize * 0.50), headSize * 0.84 - sideH * 0.5, -0.08);
+      head.add(side);
     }
 
-    // Back hair volume & temple sideburns
-    const back = new THREE.Mesh(new RoundedBoxGeometry(headSize + 0.08, headSize * 0.76, 0.24, 3, 0.10), hairMat);
-    back.position.set(0, headSize * 0.48, -headSize * 0.42);
-    head.add(back);
-    for (const sx of [-1, 1]) {
-      const lock = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.44, 5), hairMat);
-      lock.position.set(sx * (headSize * 0.49), headSize * 0.42, 0.08);
-      lock.rotation.set(Math.PI + 0.08, 0, sx * -0.18);
+    // Center-left parted curtain bangs lying flush against forehead (matching V2 storyboard!)
+    const fz = headSize * 0.50 + 0.026;
+    const bangParts = [
+      { x: -0.26, y: 0.62, w: 0.16, h: 0.22, rz: 0.22 },
+      { x: -0.13, y: 0.65, w: 0.15, h: 0.17, rz: 0.30 },
+      { x: 0.05, y: 0.65, w: 0.16, h: 0.16, rz: -0.22 },
+      { x: 0.18, y: 0.64, w: 0.15, h: 0.19, rz: -0.28 },
+      { x: 0.29, y: 0.60, w: 0.15, h: 0.24, rz: -0.18 },
+    ];
+    for (const b of bangParts) {
+      const lock = new THREE.Mesh(new RoundedBoxGeometry(b.w, b.h, 0.075, 2, 0.03), hairMat);
+      lock.position.set(b.x, b.y, fz);
+      lock.rotation.z = b.rz;
       head.add(lock);
     }
 
-    // Heroic swept crest tuft on top
-    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 6), hairMat);
-    crest.position.set(-0.08, headSize + 0.16, 0.04);
-    crest.rotation.set(-0.32, 0, 0.58);
-    head.add(crest);
-
-    if (spec.id === 'mira') {
+    if (spec.id === 'kai') {
+      // Soft swept top hair tufts resting on crown
+      for (const t of [
+        { x: -0.14, y: headSize + 0.11, z: 0.02, rz: 0.42 },
+        { x: 0.08, y: headSize + 0.13, z: -0.04, rz: -0.35 },
+      ]) {
+        const tuft = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.12, 0.20, 2, 0.05), hairMat);
+        tuft.position.set(t.x, t.y, t.z);
+        tuft.rotation.z = t.rz;
+        head.add(tuft);
+      }
+    } else if (spec.id === 'mira') {
+      // Draped twin long shoulder locks flowing naturally DOWN (NO stiff wing cones!)
       for (const sx of [-1, 1]) {
-        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.62, 6), hairMat);
-        tail.position.set(sx * (headSize * 0.62), headSize * 0.42, -0.14);
-        tail.rotation.set(Math.PI + 0.15, 0, sx * 0.30);
-        head.add(tail);
+        const upper = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.48, 0.22, 3, 0.08), hairMat);
+        upper.position.set(sx * (headSize * 0.56), headSize * 0.26, -0.08);
+        upper.rotation.z = sx * 0.08;
+        head.add(upper);
+        const lower = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.34, 0.20, 3, 0.07), hairMat);
+        lower.position.set(sx * (headSize * 0.59), -0.05, -0.06);
+        lower.rotation.z = sx * 0.12;
+        head.add(lower);
       }
     }
   }

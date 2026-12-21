@@ -104,11 +104,24 @@ const AuraScene: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => 
   const faceLightRef = useRef<THREE.DirectionalLight>(null);
   const rimLightRef = useRef<THREE.DirectionalLight>(null);
 
-  const stompT = 4.78;
-  const lightA =
-    (t >= 4.78 && t < 5.18 ? 1.0 - (t - 4.78) / 0.40 : 0) +
-    (t >= 8.88 && t < 9.35 ? 1.0 - (t - 8.88) / 0.47 : 0);
-  const lightB = t >= 4.86 && t < 5.26 ? 1.0 - (t - 4.86) / 0.40 : 0;
+  const stompShot = (timings.story.shots as AuraShot[]).find((s) => typeof s.stomp === 'number');
+  const stompT = stompShot?.stomp ?? 4.18;
+  const lightShots = (timings.story.shots as AuraShot[]).filter((s) => typeof s.lightning === 'number');
+  let lightA = 0;
+  let lightB = 0;
+  lightShots.forEach((ls, idx) => {
+    const lt = ls.lightning!;
+    if (t >= lt && t < lt + 0.44) {
+      const v = 1.0 - (t - lt) / 0.44;
+      if (idx % 2 === 0) lightA = Math.max(lightA, v);
+      else lightB = Math.max(lightB, v);
+    }
+    if (t >= lt + 0.08 && t < lt + 0.50) {
+      const v = 1.0 - (t - (lt + 0.08)) / 0.42;
+      if (idx % 2 === 0) lightB = Math.max(lightB, v);
+      else lightA = Math.max(lightA, v);
+    }
+  });
 
   bundle.world.update(
     t,
@@ -162,7 +175,7 @@ const AuraScene: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => 
     }
   };
 
-  const miraExpr = t >= 4.78 && t < 4.98 ? 'worried' : shot.mira_expr;
+  const miraExpr = t >= stompT && t < stompT + 0.24 ? 'worried' : shot.mira_expr;
   updateRig(bundle.kai, shot.kai_expr, getTalk('kai', frame), 0.3);
   updateRig(bundle.king, shot.king_expr, getTalk('king', frame), 1.4);
   updateRig(bundle.mira, miraExpr, getTalk('mira', frame), 0.9);
@@ -181,13 +194,14 @@ const AuraScene: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => 
   }
 
   // Storm King stomp anticipation -> slam -> shock recoil
-  if (shot.id === 's4_stomp') {
+  if (typeof shot.stomp === 'number') {
     const dt = t - shot.start;
-    if (dt < 0.18) {
-      bundle.king.legR.rotation.x = -0.68 * (dt / 0.18);
+    const hitOffset = Math.max(0.12, shot.stomp - shot.start);
+    if (dt < hitOffset) {
+      bundle.king.legR.rotation.x = -0.68 * (dt / hitOffset);
       bundle.king.torso.position.y = 1.02;
     } else {
-      const slam = smooth((dt - 0.18) / 0.14);
+      const slam = smooth((dt - hitOffset) / 0.14);
       bundle.king.legR.rotation.x = lerp(-0.68, 0.10, slam);
       bundle.king.torso.position.y = lerp(1.02, 0.85, slam);
     }
@@ -196,13 +210,13 @@ const AuraScene: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => 
   } else {
     bundle.king.legR.rotation.x = 0;
     bundle.king.torso.position.y = 0.90 + Math.sin(t * 1.4) * 0.02;
-    const armLift = shot.id === 's7_shock' ? -0.72 : -0.18;
+    const armLift = shot.camera === 'wide_shock' ? -0.72 : -0.18;
     bundle.king.armL.rotation.set(armLift, 0, 0.14);
     bundle.king.armR.rotation.set(armLift, 0, -0.14);
   }
 
   // Mira expressive reaction pose
-  if (shot.id === 's5_mira') {
+  if (shot.camera === 'mira_cu') {
     bundle.mira.armL.rotation.set(-1.55, 0.2, 0.35);
     bundle.mira.armR.rotation.set(-1.55, -0.2, -0.35);
     bundle.mira.head.rotation.set(-0.05, 0.12, 0.04);
@@ -316,17 +330,23 @@ export const AuraVideo: React.FC = () => {
       ? (1 - (t - shot.flash) / 0.14) * 0.85
       : 0;
 
-  // Signature Aura B&W manga impact panel beat (seen in V1 19.7s & V2 32.8s!)
-  const isManga = typeof shot.manga_flash === 'number' && t >= shot.manga_flash && t < shot.manga_flash + 0.22;
+  // Signature Aura B&W manga impact panel beat (radial speed lines + selective-color text OUTSIDE filter!)
+  const isManga = typeof shot.manga_flash === 'number' && t >= shot.manga_flash && t < shot.manga_flash + 0.30;
   const capTop = shot.cap_pos === 'top';
 
+  const speedLines = useMemo(() => {
+    const arr: { a: number; w: number; r0: number }[] = [];
+    for (let i = 0; i < 42; i++) {
+      const a = (i / 42) * 360 + ((i * 17) % 5);
+      const w = i % 3 === 0 ? 4.5 : 2.1;
+      const r0 = 160 + (i % 4) * 38;
+      arr.push({ a, w, r0 });
+    }
+    return arr;
+  }, []);
+
   return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: '#0c0c24',
-        filter: isManga ? 'grayscale(1) contrast(2.35) brightness(1.12)' : 'none',
-      }}
-    >
+    <AbsoluteFill style={{ backgroundColor: '#0c0c24' }}>
       <style>{`
         @font-face {
           font-family: 'PlayfairDisplay';
@@ -342,21 +362,70 @@ export const AuraVideo: React.FC = () => {
         }
       `}</style>
 
-      <ThreeCanvas
-        width={width}
-        height={height}
-        shadows="percentage"
-        camera={{ fov: 46, near: 0.1, far: 140, position: [0, 2.5, 6] }}
-        gl={{
-          antialias: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.15,
+      {/* Apply B&W comic filter ONLY to the 3D scene layer so captions & red pop stay razor-sharp! */}
+      <AbsoluteFill
+        style={{
+          filter: isManga ? 'grayscale(1) contrast(2.15) brightness(1.18)' : 'none',
         }}
       >
-        <AuraScene frame={frame} fps={fps} />
-      </ThreeCanvas>
+        <ThreeCanvas
+          width={width}
+          height={height}
+          shadows="percentage"
+          camera={{ fov: 46, near: 0.1, far: 140, position: [0, 2.5, 6] }}
+          gl={{
+            antialias: true,
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 1.15,
+          }}
+        >
+          <AuraScene frame={frame} fps={fps} />
+        </ThreeCanvas>
+      </AbsoluteFill>
 
-      {/* Cinema vignette */}
+      {/* Radial comic speed lines during manga flash (matching V2 shots #28 & #39!) */}
+      {isManga && (
+        <svg
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+        >
+          {speedLines.map((l, idx) => {
+            const rad = (l.a * Math.PI) / 180;
+            const cx = width * 0.5;
+            const cy = height * 0.56;
+            const x1 = cx + Math.cos(rad) * l.r0;
+            const y1 = cy + Math.sin(rad) * l.r0;
+            const x2 = cx + Math.cos(rad) * 1350;
+            const y2 = cy + Math.sin(rad) * 1350;
+            return (
+              <line
+                key={idx}
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke={idx % 5 === 0 ? '#ffffff' : '#080808'}
+                strokeWidth={l.w * 2.2}
+                strokeOpacity={idx % 5 === 0 ? 0.65 : 0.72}
+              />
+            );
+          })}
+          {/* Selective-color crimson accent slash matching V2 red-scarf pop */}
+          <line
+            x1={width * 0.12}
+            y1={height * 0.66}
+            x2={width * 0.88}
+            y2={height * 0.58}
+            stroke="#e11d38"
+            strokeWidth={7}
+            strokeOpacity={0.78}
+          />
+        </svg>
+      )}
+
+      {/* Cinema vignette + bottom caption readability scrim */}
       <AbsoluteFill
         style={{
           background:
@@ -364,6 +433,19 @@ export const AuraVideo: React.FC = () => {
           pointerEvents: 'none',
         }}
       />
+      {!capTop && (
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 540,
+            background: 'linear-gradient(to top, rgba(6,6,16,0.68) 0%, rgba(6,6,16,0.22) 55%, rgba(6,6,16,0) 100%)',
+            pointerEvents: 'none',
+          }}
+        />
+      )}
 
       {/* Opening title card */}
       {shot.title_card && (
@@ -425,9 +507,9 @@ export const AuraVideo: React.FC = () => {
               fontWeight: 700,
               color: '#ffffff',
               lineHeight: 1.08,
-              WebkitTextStroke: '3.5px #000000',
+              WebkitTextStroke: '4.5px #000000',
               paintOrder: 'stroke fill',
-              textShadow: '0 6px 18px rgba(0,0,0,0.92)',
+              textShadow: '0 6px 20px rgba(0,0,0,0.96)',
             }}
           >
             {shot.caption_pre}
@@ -436,14 +518,14 @@ export const AuraVideo: React.FC = () => {
         {shot.caption_gold && (
           <div
             style={{
-              fontSize: 82,
+              fontSize: 84,
               fontWeight: 900,
               color: isManga ? '#ff3344' : '#ffd14a',
               lineHeight: 1.04,
               marginTop: 4,
-              WebkitTextStroke: '5px #000000',
+              WebkitTextStroke: '6.5px #000000',
               paintOrder: 'stroke fill',
-              textShadow: '0 8px 24px rgba(0,0,0,0.95)',
+              textShadow: '0 8px 26px rgba(0,0,0,0.98)',
             }}
           >
             {shot.caption_gold}
