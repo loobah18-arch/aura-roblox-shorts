@@ -1,0 +1,33 @@
+name: Daily Aura Roblox Short (DORMANT until approved)
+
+on:
+  # Dormant until you approve the winning engine AND set repo variable UPLOAD_ENABLED=true
+  workflow_dispatch:
+    inputs:
+      force_upload:
+        description: "Upload to @woosclips (ignored unless UPLOAD_ENABLED repo var is true)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  daily:
+    name: Daily story generator (placeholder until winner engine picked)
+    if: vars.UPLOAD_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Write standalone 35-45s Aura story
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          python3 tools/story_writer.py --out work/daily_story.json
+          cat work/daily_story.json
+      - name: Status
+        run: echo "Winner engine will be wired here right after you pick Engine A (Three.js) or Engine B (Blender)."

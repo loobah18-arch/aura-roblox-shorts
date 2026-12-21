@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+node_modules/
+work/
+out/
+shards/
+raw_frames/
+cap_frames/
+.DS_Store

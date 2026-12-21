@@ -1,0 +1,20 @@
+name: YouTube Auth Setup Helper (@woosclips)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  instructions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print safe secret checklist (no secrets read or printed)
+        run: |
+          echo "When you approve the winning engine and want 1 Public Short/day on @woosclips:"
+          echo "1. Add these repo secrets in GitHub -> Settings -> Secrets and variables -> Actions:"
+          echo "   - GROQ_API_KEY (free key from console.groq.com)"
+          echo "   - CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN (same YouTube OAuth app as @woosclips)"
+          echo "2. Set repo Variable UPLOAD_ENABLED = true"
+          echo "3. Pause/alternate @woosclips uploads on auto-clipper-shorts if you want only 1 Short/day total."
