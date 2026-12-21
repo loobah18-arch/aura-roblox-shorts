@@ -1,0 +1,28 @@
+{
+  "id": "lantern_bridge",
+  "title": "The Lantern Bridge",
+  "kicker": "IN THIS TOWN",
+  "fps": 24,
+  "duration": 5.0,
+  "total_frames": 120,
+  "segments": [
+    {
+      "id": "placeholder",
+      "idx": 0,
+      "act": 1,
+      "light": "day",
+      "scene": "bridge_wide",
+      "mood": "warm",
+      "rain": false,
+      "thunder": false,
+      "sfx": null,
+      "text": "The Lantern Bridge.",
+      "start": 0.0,
+      "spoken_end": 4.0,
+      "end": 5.0,
+      "a": 0,
+      "b": 120
+    }
+  ],
+  "words": []
+}

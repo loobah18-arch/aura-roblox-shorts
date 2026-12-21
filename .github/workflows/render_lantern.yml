@@ -1,0 +1,164 @@
+name: Render Zelva Lantern Bridge (Emotional Movie)
+
+on:
+  push:
+    branches:
+      - feat/zelva-story-movie
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-lantern-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audio:
+    name: Build Edge-Neural voice + 48kHz felt-piano soundtrack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg, edge-tts, scipy & Kokoro backup
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+          pip install -q 'edge-tts>=7.0' soundfile numpy scipy
+          pip install -q 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
+          pip install -q 'kokoro>=0.9.4,<1.0' 'transformers>=4.48,<5.0'
+      - name: Build emotional soundtrack & exact word timings
+        run: |
+          mkdir -p work
+          python3 zelva/audio/build_lantern_audio.py --story story/zelva/lantern_bridge.json --out-dir work --fps 24
+          ffmpeg -y -v error -i work/audio.wav -b:a 128k work/audio.mp3
+          cat work/cues.md
+          ls -lh work/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lantern-audio-pack
+          path: work/
+          retention-days: 7
+          if-no-files-found: error
+
+  render_shard:
+    name: Lantern shard ${{ matrix.shard }}
+    needs: audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: lantern-audio-pack
+          path: work/
+      - name: Copy word-synced timings into Remotion app
+        run: cp work/timings.json zelva/src/timings.json
+      - name: Install Zelva deps & Chromium
+        working-directory: zelva
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq \
+            libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
+            libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+            libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libgl1 || true
+          npm install --legacy-peer-deps --no-audit --no-fund
+          if [ "${{ matrix.shard }}" = "0" ]; then npx tsc --noEmit; fi
+          npx remotion browser ensure
+      - name: Render shard frames (${{ matrix.shard }}/20)
+        working-directory: zelva
+        env:
+          REMOTION_GL: swangle
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p shards
+          TOTAL=$(python3 -c "import json; print(json.load(open('src/timings.json'))['total_frames'])")
+          CHUNK=$(( (TOTAL + 19) / 20 ))
+          START=$(( SHARD * CHUNK ))
+          END=$(( START + CHUNK - 1 ))
+          if [ "$END" -ge "$TOTAL" ]; then END=$(( TOTAL - 1 )); fi
+          if [ "$START" -ge "$TOTAL" ]; then
+            echo "Shard $SHARD empty (TOTAL=$TOTAL)"
+            exit 0
+          fi
+          echo "Lantern shard $SHARD: frames ${START}-${END} of $TOTAL"
+          npx remotion render src/index.ts ZelvaLanternBridge "shards/part_$(printf '%02d' "$SHARD").mp4" \
+            --frames="${START}-${END}" --concurrency=1 --timeout=180000 --gl=swangle --codec=h264 --crf=19 --muted
+          ls -lh shards/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lantern-shard-${{ matrix.shard }}
+          path: zelva/shards/part_*.mp4
+          retention-days: 3
+          if-no-files-found: ignore
+
+  stitch:
+    name: Stitch, run short_qa.py & build preview pack
+    needs: [audio, render_shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg, numpy & pillow
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q numpy pillow
+      - uses: actions/download-artifact@v4
+        with:
+          name: lantern-audio-pack
+          path: work/
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lantern-shard-*
+          merge-multiple: true
+          path: shards/
+      - name: Concat, mux 48kHz audio, run Zelva short_qa.py & build sheets
+        run: |
+          mkdir -p out_mp4 out_preview qa
+          DUR=$(python3 -c "import json; print(json.load(open('work/timings.json'))['duration'])")
+          ls -1 shards/part_*.mp4 | sort | awk '{print "file \x27"$0"\x27"}' > concat.txt
+          ffmpeg -y -v error -f concat -safe 0 -i concat.txt -i work/audio.wav \
+            -map 0:v:0 -map 1:a:0 \
+            -c:v libx264 -preset medium -crf 19 -pix_fmt yuv420p -r 24 \
+            -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart \
+            out_mp4/lantern_bridge.mp4
+          python3 tools/measure_video.py out_mp4/lantern_bridge.mp4 --label "The Lantern Bridge (${DUR}s)" --out out_preview/stats.json
+          python3 zelva/scripts/short_qa.py out_mp4/lantern_bridge.mp4 qa work/shots_qa.json
+          cp qa/report.md out_preview/qa_report.md
+          cp work/cues.md out_preview/cues.md
+          cp work/timings.json out_preview/timings.json
+          cp work/audio.mp3 out_preview/audio.mp3
+          SHEET_FPS=$(python3 -c "d=float('${DUR}'); print(round(16.0/max(d,1.0), 4))")
+          ffmpeg -y -v error -i out_mp4/lantern_bridge.mp4 -vf "fps=${SHEET_FPS},scale=270:480,tile=4x4:padding=4:margin=4" -frames:v 1 out_preview/contact_sheet.jpg
+          SHAT_T=$(python3 -c "import json; segs=json.load(open('work/timings.json'))['segments']; s=[x for x in segs if x.get('sfx')=='shatter' or x.get('scene')=='shatter']; print(round(s[0]['start']+min(1.1,(s[0]['end']-s[0]['start'])*0.35)+0.15,2) if s else 120.0)")
+          SUN_T=$(python3 -c "d=float('${DUR}'); print(round(max(1.0, d-5.5), 2))")
+          STORM_T=$(python3 -c "import json; segs=json.load(open('work/timings.json'))['segments']; s=[x for x in segs if x.get('rain')]; print(round(s[0]['start']+2.0,2) if s else 100.0)")
+          SWING_T=$(python3 -c "import json; segs=json.load(open('work/timings.json'))['segments']; s=[x for x in segs if x.get('scene')=='swing_park']; print(round((s[0]['start']+s[0]['end'])/2,2) if s else 80.0)")
+          ffmpeg -y -v error -ss "$SHAT_T" -i out_mp4/lantern_bridge.mp4 -frames:v 1 -vf "scale=540:960" out_preview/shatter_climax.jpg
+          ffmpeg -y -v error -ss "$SUN_T" -i out_mp4/lantern_bridge.mp4 -frames:v 1 -vf "scale=540:960" out_preview/sunrise_ending.jpg
+          ffmpeg -y -v error -ss "$STORM_T" -i out_mp4/lantern_bridge.mp4 -frames:v 1 -vf "scale=540:960" out_preview/storm_rain.jpg
+          ffmpeg -y -v error -ss "$SWING_T" -i out_mp4/lantern_bridge.mp4 -frames:v 1 -vf "scale=540:960" out_preview/swing_joy.jpg
+          ls -lh out_mp4/ out_preview/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lantern-preview-pack
+          path: out_preview/
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lantern-bridge-mp4
+          path: out_mp4/
+          retention-days: 14
+          if-no-files-found: error

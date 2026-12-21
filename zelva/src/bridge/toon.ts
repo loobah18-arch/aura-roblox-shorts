@@ -69,6 +69,18 @@ export const STORM_KING: Outfit = {
   sash: "#9e1e2e", cape: "#7a1826", trim: "#f5b832", buttons: "#f5b832",
   glowEyes: "#ffd24a", skin: "#6e7386", build: "stout",
 };
+export const LEO: Outfit = {
+  jacket: "#2d6b3a", pants: "#3f382f", boots: "#2a1d14", hat: "hair", hair: "#3d2518",
+  sash: "#c82d32", scarfTail: true, buttons: "#1e4426", skin: "#f2cba9",
+};
+export const NORA: Outfit = {
+  jacket: "#2a8c8f", pants: "#2b384e", boots: "#382419", hat: "hair", hair: "#683b24",
+  sash: "#f6e7c6", scarfTail: true, buttons: "#f8f4ea", skin: "#f6d4bc", build: "kid",
+};
+export const MOM: Outfit = {
+  jacket: "#6e4869", pants: "#363142", boots: "#2c1f1c", hat: "hair", hair: "#44281b",
+  dress: "#d9c7a6", skin: "#f3cdb0",
+};
 
 export const soldier = (v = 0, extra: Partial<Outfit> = {}): Outfit => {
   const o: Outfit = { ...RIFLEMAN, skin: SKINS[v % 4] };
@@ -241,7 +253,7 @@ const DEF_LIGHT = rad(-120);
 
 // ---------------- faces ----------------
 export type Expr = "neutral" | "stern" | "angry" | "smirk" | "grin" | "laugh" | "whistle" | "nervous" | "shock" | "relief" | "relief_open" | "dazed"
-  | "pained" | "smile" | "smile_closed" | "lick";
+  | "pained" | "smile" | "smile_closed" | "lick" | "sad" | "cry" | "soft_smile";
 type EyeK = "dot" | "small" | "lid" | "slit" | "happy" | "dash" | "squeeze" | "shock" | "shockHalf" | "spiral";
 type MouthK = "dash" | "frown" | "smirk" | "smile" | "smileWide" | "grin" | "laugh" | "o" | "O" | "wave" | "teeth" | "lick";
 /** eyes [back, front], brows [inner, outer] offsets in u (+ = down), mouth kind */
@@ -250,6 +262,9 @@ const FACE: Record<Expr, { eye: [EyeK, EyeK]; brow: [number, number]; mouth: Mou
   stern: { eye: ["lid", "lid"], brow: [3, -2], mouth: "frown" },
   angry: { eye: ["slit", "slit"], brow: [7, -4], mouth: "teeth" },
   smirk: { eye: ["lid", "lid"], brow: [1, -3], mouth: "smirk" },
+  sad: { eye: ["lid", "lid"], brow: [-4, 4], mouth: "frown" },
+  cry: { eye: ["squeeze", "squeeze"], brow: [-5, 5], mouth: "wave" },
+  soft_smile: { eye: ["dot", "dot"], brow: [-1, -2], mouth: "smile" },
   grin: { eye: ["happy", "happy"], brow: [-3, -3], mouth: "grin" },
   laugh: { eye: ["squeeze", "squeeze"], brow: [-4, -4], mouth: "laugh" },
   whistle: { eye: ["dash", "dash"], brow: [-2, -4], mouth: "o" },
@@ -345,6 +360,13 @@ const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing
   if (moustache) for (const s of [-1, 1])
     taper(p, [mx + s * 1.5 * u, cy + 12.5 * u], [mx + s * (stout ? 19 : 15) * u, cy + (stout ? 10.5 : 15) * u], stout ? 5.5 * u : 4.5 * u, 1.6 * u, moustache);
   if (expr === "nervous") p.ell(cx + 40 * u * (facing || 1), cy - 22 * u, 3 * u, 5 * u, "#9fd4ff", 2 * u);
+  if (expr === "cry") {
+    for (const side of [-1, 1]) {
+      const tx = fx + side * ex;
+      p.poly([[tx - 3.6 * u, ey + 6 * u], [tx + 3.6 * u, ey + 6 * u], [tx + 4.4 * u, ey + 26 * u], [tx - 4.4 * u, ey + 26 * u]], "#8dd2ff", 0);
+      p.ell(tx, ey + 27 * u, 4.6 * u, 5.8 * u, "#b5e5ff", 1.5 * u);
+    }
+  }
 };
 
 /** profile face (facing screen-right): one eye, brow, nose tick, mouth near the front edge; no skin bump nose, no ear */
@@ -1050,4 +1072,107 @@ export const fxGlowRing = (p: Pen, t: number, col = "#ffd15c") => {
     g.stroke();
   }
   g.globalAlpha = 1;
+};
+
+/** glowing glass lantern carrying warmth (The Lantern Bridge) on a 320 x 420 canvas */
+export const fxLantern = (p: Pen, brightness: number, tint = "#ffcb60", broken = false) => {
+  const g = p.g, k = clamp(brightness, 0, 1.35);
+  const cx = 160, cy = 225;
+  if (!broken && k > 0.03) {
+    const gr = g.createRadialGradient(cx, cy, 8, cx, cy, 148 * (0.45 + 0.55 * Math.min(1.2, k)));
+    gr.addColorStop(0, "rgba(255,248,200,0.92)");
+    gr.addColorStop(0.28, tint + "aa");
+    gr.addColorStop(0.65, tint + "38");
+    gr.addColorStop(1, "rgba(255,180,60,0)");
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(cx, cy, 152, 0, Math.PI * 2); g.fill();
+  }
+  // top handle ring + brass cap
+  p.arc(cx, 128, 30, 34, 180, 360, 10, "#3a2e26");
+  p.poly([[cx - 46, 152], [cx + 46, 152], [cx + 30, 128], [cx - 30, 128]], "#6b5033", 8);
+  // glass body
+  const glass = broken ? "#4e5668" : (k > 0.65 ? "#fff6c8" : k > 0.25 ? tint : "#d9804c");
+  const bodyPts: P2[] = [[cx - 52, 162], [cx + 52, 162], [cx + 62, 286], [cx - 62, 286]];
+  p.poly(bodyPts, glass, 9);
+  if (!broken && k > 0.05) {
+    p.ell(cx, cy, 18 + 18 * Math.min(1, k), 22 + 20 * Math.min(1, k), "#fffef0", 0);
+  }
+  if (broken) {
+    p.stroke([[cx - 34, 178], [cx - 8, 224], [cx + 22, 244], [cx + 44, 272]], 7, "#1e202c");
+    p.stroke([[cx + 12, 174], [cx - 8, 224], [cx - 32, 266]], 5, "#1e202c");
+  }
+  // inner frame bars + base
+  p.stroke([[cx - 22, 162], [cx - 26, 286]], 5, "#4a3826");
+  p.stroke([[cx + 22, 162], [cx + 26, 286]], 5, "#4a3826");
+  p.poly([[cx - 66, 286], [cx + 66, 286], [cx + 52, 314], [cx - 52, 314]], "#594128", 8);
+};
+
+/** shatter burst of golden warmth sparks on a 600 x 600 canvas; t in 0..1 */
+export const fxShatterBurst = (p: Pen, t: number) => {
+  const g = p.g, cx = 300, cy = 300;
+  const rGlow = 120 + 180 * Math.sin(Math.min(1, t) * Math.PI * 0.5);
+  const gr = g.createRadialGradient(cx, cy, 10, cx, cy, rGlow);
+  gr.addColorStop(0, `rgba(255,250,215,${(1 - t * 0.7).toFixed(3)})`);
+  gr.addColorStop(0.45, `rgba(255,200,82,${(0.72 * (1 - t)).toFixed(3)})`);
+  gr.addColorStop(1, "rgba(255,150,40,0)");
+  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rGlow, 0, Math.PI * 2); g.fill();
+  for (let i = 0; i < 18; i++) {
+    const a = rad(i * 20 + (i % 3) * 7), d = 30 + (200 + (i % 4) * 28) * (1 - (1 - t) ** 2.2);
+    const sz = (14 + (i % 3) * 8) * (1 - 0.55 * t);
+    p.poly([
+      [cx + Math.cos(a) * d, cy + Math.sin(a) * d - sz],
+      [cx + Math.cos(a) * d + sz * 0.65, cy + Math.sin(a) * d],
+      [cx + Math.cos(a) * d, cy + Math.sin(a) * d + sz],
+      [cx + Math.cos(a) * d - sz * 0.65, cy + Math.sin(a) * d],
+    ], i % 2 ? "#fff6d2" : "#ffca4f", 4);
+  }
+};
+
+/** delicate painted rain streaks on a 540 x 960 canvas; t in 0..1 */
+export const fxRain = (p: Pen, t: number) => {
+  const g = p.g;
+  g.lineCap = "round";
+  for (let i = 0; i < 42; i++) {
+    const rx = ((i * 137.5) % 580) - 20;
+    const sp = 0.8 + (i % 4) * 0.25;
+    const ry = ((i * 97 + t * 960 * sp) % 1080) - 80;
+    const len = 46 + (i % 3) * 26;
+    g.strokeStyle = i % 3 === 0 ? "rgba(215,232,255,0.42)" : "rgba(180,206,245,0.28)";
+    g.lineWidth = i % 4 === 0 ? 3 : 2;
+    g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - 14, ry + len); g.stroke();
+  }
+};
+
+/** floating warm golden lantern sparks drifting upward on a 300 x 400 canvas; t in 0..1 */
+export const fxWarmSparks = (p: Pen, t: number) => {
+  const g = p.g;
+  for (let i = 0; i < 10; i++) {
+    const ph = (t + i * 0.13) % 1;
+    const x = 150 + Math.sin(ph * Math.PI * 3 + i * 1.4) * 78;
+    const y = 370 - ph * 340;
+    const r = (5 + (i % 3) * 4) * Math.sin(ph * Math.PI);
+    if (r < 0.8) continue;
+    g.fillStyle = i % 2 ? "rgba(255,245,195,0.9)" : "rgba(255,198,85,0.82)";
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+};
+
+/** folded paper boat on a 260 x 180 canvas */
+export const fxPaperBoat = (p: Pen) => {
+  p.poly([[32, 118], [228, 118], [198, 156], [62, 156]], "#f5edd8", 8);
+  p.poly([[130, 32], [176, 118], [84, 118]], "#fff9eb", 8);
+  p.stroke([[130, 32], [130, 118]], 5, "#b7a78a");
+};
+
+/** chalk stars drawn on the cobblestone quay on a 420 x 260 canvas */
+export const fxChalkStars = (p: Pen) => {
+  const cols = ["#fff1a8", "#ffd4df", "#c7f0ff", "#e8d6ff"];
+  [[80, 90, 32], [200, 62, 42], [320, 128, 36], [150, 195, 28], [260, 200, 24]].forEach(([x, y, r], i) => {
+    const pts: P2[] = [];
+    for (let k = 0; k < 10; k++) {
+      const rr = k % 2 ? r * 0.44 : r, a = rad(k * 36 - 90);
+      pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
+    }
+    p.poly(pts, cols[i % cols.length], 4);
+  });
 };

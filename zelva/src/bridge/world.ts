@@ -60,24 +60,7 @@ const haloTex = () => ctex("sunHalo", 256, 256, (g) => {
 });
 /** per-shot sun override (lighting.md 9.1 notes: front-light the town wide); story.ts ShotDef sunAz/sunEl win if present */
 // shot 12: the park is ringed by trees and houses, so a low sun ahead-right puts the whole lawn in their shadow
-const SUN_SHOT: Record<number, { az?: number; el?: number }> = {
-  1: { az: 65, el: 50 },
-  2: { az: 52, el: 34 },
-  3: { az: 48, el: 36 },
-  4: { az: 46, el: 38 },
-  5: { az: 6, el: 7 },
-  6: { az: 38, el: 14 },
-  7: { az: 42, el: 16 },
-  8: { az: 14, el: 10 },
-  9: { az: 10, el: 8 },
-  10: { az: 40, el: 14 },
-  11: { az: 8, el: 7 },
-  12: { az: 6, el: 7 },
-  13: { az: 6, el: 7 },
-  14: { az: 38, el: 14 },
-  15: { az: 44, el: 16 },
-  16: { az: 8, el: 9 },
-};
+const SUN_SHOT: Record<number, { az?: number; el?: number }> = {};
 const smokeTex = () => ctex("smoke", 256, 256, (g) => {
   const p = new Pen(g);
   for (const [x, y, r, c] of [[90, 150, 60, "#8f8d96"], [150, 120, 70, "#a3a1aa"], [170, 165, 55, "#8f8d96"], [120, 100, 50, "#b4b2ba"]] as const) p.ell(x, y, r, r * 0.85, c, 0);
@@ -112,7 +95,7 @@ export class World {
   private WU: Record<string, THREE.IUniform>;
   private sunDisc: THREE.Sprite; private sunHalo: THREE.Sprite;
   private sunCache = new Map<number, THREE.Vector3>();
-  private cloudMaps: Record<"day" | "golden", THREE.Texture[]>;
+  private cloudMaps: Record<"day" | "golden" | "storm" | "sunrise", THREE.Texture[]>;
   private fgs: { o: THREE.Object3D; a: number; b: number }[] = [];
   private deckTop: THREE.BufferGeometry; private deckSide: THREE.BufferGeometry;
   private posts: THREE.InstancedMesh; private hangers: THREE.InstancedMesh; private ribs: THREE.InstancedMesh; private bunting: THREE.InstancedMesh;
@@ -156,7 +139,12 @@ export class World {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.fill = new THREE.DirectionalLight("#9fb8ff", 0.35);
     R.add(this.hemi, this.sun, this.sun.target, this.fill, this.fill.target);
-    this.cloudMaps = { day: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.day.cloud)), golden: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.golden.cloud)) };
+    this.cloudMaps = {
+      day: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.day.cloud)),
+      golden: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.golden.cloud)),
+      storm: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.storm.cloud)),
+      sunrise: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.sunrise.cloud)),
+    };
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2 + 0.3, d = 620 + (i % 3) * 60;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.cloudMaps.day[i % 4], color: new THREE.Color(1.1, 1.1, 1.1), transparent: true, depthWrite: false, fog: false }));
@@ -372,7 +360,7 @@ export class World {
     this.hemi.color.set(L.sky); this.hemi.groundColor.set(L.ground); this.hemi.intensity = L.hemiI;
     this.sun.color.set(L.sunCol); this.sun.intensity = L.sunI;
     let Rr = THREE.MathUtils.clamp(dist * 1.15 + 7, 12, 95);
-    if (s.light === "golden") Rr = Math.max(Rr, 30); // el 7: 2 m cards throw ~16 m shadows, houses much longer
+    if (s.light === "golden" || s.light === "sunrise") Rr = Math.max(Rr, 30);
     this.sun.position.copy(focus).addScaledVector(sunDir, 220); this.sun.target.position.copy(focus);
     const sc = this.sun.shadow.camera;
     sc.left = -Rr; sc.right = Rr; sc.top = Rr; sc.bottom = -Rr; sc.near = 20; sc.far = 480; sc.updateProjectionMatrix();
@@ -390,7 +378,7 @@ export class World {
     this.sky.position.copy(cam.position);
     untone(L.fog, this.fog.color); this.fog.near = L.fogNear; this.fog.far = L.fogFar;
     scene.fog = this.fog; scene.background = null;
-    const showSun = s.light === "golden";
+    const showSun = s.light === "golden" || s.light === "sunrise";
     this.sunDisc.visible = this.sunHalo.visible = showSun;
     if (showSun) {
       this.sunDisc.position.copy(cam.position).addScaledVector(sunDir, 900);
@@ -423,7 +411,7 @@ export class World {
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0);
     const st = stage(id, t, b, { pos: cam.position, right });
     this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    const tint = s.light === "golden" ? "#ffcf9e" : "#ffffff";
+    const tint = s.light === "golden" || s.light === "sunrise" ? "#ffcf9e" : s.light === "storm" ? "#9ab0df" : "#ffffff";
     let ai = 0;
     const used: Actor[] = [];
     for (const p of st.places) {

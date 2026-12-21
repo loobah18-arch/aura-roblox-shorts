@@ -12,7 +12,8 @@ export type LightPreset = {
   sunCol: string; sunI: number; sky: string; ground: string; hemiI: number;         // three lights (unpatched mats only)
   bias: number; normalBias: number;
 };
-export const LIGHTS: Record<"day" | "golden", LightPreset> = {
+export type LightName = "day" | "golden" | "storm" | "sunrise";
+export const LIGHTS: Record<LightName, LightPreset> = {
   day: {
     az: 75, el: 48,
     lit: [1.58, 1.5, 1.33], shade: [0.3, 0.29, 0.36], lift: [0.05, 0.06, 0.11], lambert: 0.35, sideK: 0.84, term: 0.2,
@@ -31,6 +32,24 @@ export const LIGHTS: Record<"day" | "golden", LightPreset> = {
     sunCol: "#ffab5e", sunI: 5.5, sky: "#d8b0b8", ground: "#8a6a60", hemiI: 0.5,
     bias: -0.0006, normalBias: 0.03,
   },
+  storm: {
+    az: 25, el: 22,
+    lit: [0.68, 0.80, 1.18], shade: [0.10, 0.12, 0.24], lift: [0.02, 0.03, 0.08], lambert: 0.35, sideK: 0.78, term: 0.14,
+    charTint: [0.76, 0.82, 1.0], charShade: 0.84, charGrad: 0.10, bodyGrad: 0.22, sideTint: [0.72, 0.76, 0.96],
+    blob: [0.32, 0.34, 0.52], actorShadow: false,
+    top: "#151f3b", hor: "#35466d", skyCurve: [0.05, 0.55, 0.9], fog: "#2e3d62", fogNear: 18, fogFar: 220, sunDisc: "#000000",
+    sunCol: "#90b0f0", sunI: 1.5, sky: "#4b6194", ground: "#232a42", hemiI: 0.42,
+    bias: -0.0004, normalBias: 0.02,
+  },
+  sunrise: {
+    az: 12, el: 9,
+    lit: [1.66, 1.18, 0.72], shade: [0.24, 0.22, 0.38], lift: [0.06, 0.05, 0.13], lambert: 0.32, sideK: 0.86, term: 0.12,
+    charTint: [1.0, 0.88, 0.72], charShade: 0.90, charGrad: 0.08, bodyGrad: 0.20, sideTint: [0.92, 0.84, 0.96],
+    blob: [0.68, 0.62, 0.78], actorShadow: true,
+    top: "#4e76bc", hor: "#ffdca0", skyCurve: [0.04, 0.55, 1.0], fog: "#f6c9a2", fogNear: 40, fogFar: 360, sunDisc: "#ffe2aa",
+    sunCol: "#ffc67d", sunI: 4.8, sky: "#f2c9bc", ground: "#9a7662", hemiI: 0.60,
+    bias: -0.0005, normalBias: 0.025,
+  },
 };
 
 /** world-only look per light (sky stops by elevation in degrees, river colours, cloud palette). All colours are
@@ -42,7 +61,7 @@ export type WorldLook = {
   sat: number;                                                // shade.ts uSat: world albedo saturation (1 = as painted)
   cloud: { lit: string; mid: string; shade: string };
 };
-export const LOOK: Record<"day" | "golden", WorldLook> = {
+export const LOOK: Record<LightName, WorldLook> = {
   day: {
     // depth.md 2.2: horizon #9fb6e6 just above the skyline, upper sky #5e93d9 at ~20 deg (grade: frame top #5997e2)
     sky: { c: ["#b8d0ec", "#9cbfea", "#6a9fe0", "#4f8cdb", "#3373cc"], e: [0, 3, 8, 16, 40] },
@@ -59,5 +78,19 @@ export const LOOK: Record<"day" | "golden", WorldLook> = {
     cloud: { lit: "#ffd2a8", mid: "#f2a08f", shade: "#a98fc4" },
     bounce: [0.04, 0.02, 0.0],
     sat: 1.1,
+  },
+  storm: {
+    sky: { c: ["#3d4f78", "#314168", "#243254", "#1b2746", "#121b33"], e: [0, 4, 12, 22, 42] },
+    water: { near: "#152845", mid: "#1b3357", far: "#283e66", crest: "#6a8ab8", trough: "#0d182b", glint: "#9bb6e0", shade: [0.22, 0.28, 0.45] },
+    cloud: { lit: "#5a6b94", mid: "#3a486b", shade: "#212b45" },
+    bounce: [0.01, 0.02, 0.04],
+    sat: 0.88,
+  },
+  sunrise: {
+    sky: { c: ["#ffe0a2", "#ffbe86", "#f4a191", "#ab90ba", "#5479be"], e: [0, 4, 10, 20, 40] },
+    water: { near: "#2e6d9c", mid: "#4f8bb0", far: "#efc29c", crest: "#ffe0b0", trough: "#1d3d63", glint: "#fff2d0", shade: [0.46, 0.50, 0.72] },
+    cloud: { lit: "#fff0d2", mid: "#ffc0a2", shade: "#b89ec9" },
+    bounce: [0.06, 0.03, 0.01],
+    sat: 1.14,
   },
 };

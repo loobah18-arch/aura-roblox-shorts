@@ -1,6 +1,6 @@
-// "The Never-Blink Gate" rendered with the full Zelva studio pipeline (mromidev/claude-animated-shorts):
-//   InkPass (world ink lines) -> LensBlur (thin-lens DOF) -> Bloom (emissive only) -> ToneMapping (NEUTRAL) -> GradeEffect.
-// Layered with Playfair Display title card + dynamic captions + B&W comic speed-line manga beat on s12 ("BLINK?!").
+// "The Lantern Bridge" rendered in the Zelva flat-2D-characters-in-painted-3D-world style:
+//   InkPass -> Bloom -> ToneMapping(NEUTRAL) -> GradeEffect (day / golden / storm / sunrise).
+//   Synced with word-level @SUNBLOXSHORT-style captions, rain overlay, lightning flicker & title card.
 import React, { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import { AbsoluteFill, continueRender, delayRender, getInputProps, staticFile, useCurrentFrame } from "remotion";
@@ -10,29 +10,26 @@ import { EffectComposer } from "@react-three/postprocessing";
 import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "postprocessing";
 import { World, loadKit } from "./world";
 import { InkPass, noInkFallback } from "./ink";
-import { LensBlur, GrainEffect } from "./lensblur";
 import { GradeEffect, GRADES, GRADE_STRENGTH, gradeFor } from "./grade";
 import { Kit } from "./build";
-import { TOTAL, FPS, FLASH_AT, MANGA_A, MANGA_B, LIGHTNING_A, LIGHTNING_B, SHOTS, shotAt, layersAt, dofAt } from "./story";
+import { TOTAL, FPS, SHOTS, TIMINGS, SHATTER_T, shotAt, layersAt } from "./story";
 
 export const BRIDGE_FRAMES = TOTAL;
+export const BRIDGE_FPS = FPS;
 
-type PostToggles = { ink: boolean; lens: boolean; pre: boolean; bloom: boolean; grade: boolean; grain: boolean };
+type PostToggles = { ink: boolean; bloom: boolean; grade: boolean };
 const toggles = (): PostToggles => ({
-  // LensBlur (DEPTH+CONVOLUTION) triggers GL_INVALID_OPERATION framebuffer feedback loop on CPU swangle; keep Ink+Bloom+ToneMap+Grade
-  ink: true, lens: false, pre: false, bloom: true, grade: true, grain: false,
+  ink: true, bloom: true, grade: true,
   ...((getInputProps() as { post?: Partial<PostToggles> }).post ?? {}),
 });
 
 const makeBloom = () => {
-  const b = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.5, luminanceThreshold: 1.0, luminanceSmoothing: 0.2, mipmapBlur: true, levels: 6, radius: 0.6 });
+  const b = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.56, luminanceThreshold: 1.0, luminanceSmoothing: 0.25, mipmapBlur: true, levels: 6, radius: 0.65 });
   const mip = b.mipmapBlurPass;
   const setSize = mip.setSize.bind(mip);
   mip.setSize = (w: number, h: number) => setSize(Math.round((1920 * w) / Math.max(h, 1)), 1920);
   return b;
 };
-
-const fwd = new THREE.Vector3(), fpt = new THREE.Vector3();
 
 const useKit = () => {
   const [kit, setKit] = useState<Kit | null>(null);
@@ -41,12 +38,13 @@ const useKit = () => {
   return kit;
 };
 
-const SPEED_LINES = Array.from({ length: 44 }, (_, i) => {
-  const a = (i / 44) * 360 + ((i * 19) % 7) - 3;
-  const r0 = 155 + (i % 4) * 45;
-  const w = 1.6 + (i % 3) * 1.4;
-  return { a, r0, w };
-});
+const RAIN_DROPS = Array.from({ length: 48 }, (_, i) => ({
+  x: (i * 73.7) % 1120,
+  y0: (i * 197.3) % 2000,
+  len: 68 + (i % 4) * 28,
+  spd: 1450 + (i % 3) * 420,
+  op: i % 3 === 0 ? 0.36 : 0.22,
+}));
 
 const fontCss = `
 @font-face {
@@ -68,38 +66,26 @@ const Inner: React.FC<{ id: number; kit: Kit }> = ({ id, kit }) => {
   const f = useCurrentFrame();
   const { camera, scene } = useThree();
   const world = useMemo(() => new World(kit), [kit]);
-  const target = useMemo(() => new THREE.Vector3(), []);
   const on = useMemo(toggles, []);
   const fx = useMemo(() => ({
     ink: new InkPass(scene, camera as THREE.PerspectiveCamera),
-    lens: new LensBlur({ maxCoC: 24, nearScale: 1.2 }),
     bloom: makeBloom(),
     tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
     grade: new GradeEffect(GRADES.day, GRADE_STRENGTH.day),
-    grain: new GrainEffect({ amount: 0.025, cellPx: 1.5 }),
   }), [camera, scene]);
   useEffect(() => () => fx.ink.dispose(), [fx]);
   const post = useMemo(() => (
     <EffectComposer multisampling={0}>
       {on.ink ? <primitive object={fx.ink} dispose={null} /> : null}
-      {on.lens && on.pre ? <primitive object={fx.lens.pre} dispose={null} /> : null}
-      {on.lens ? <primitive object={fx.lens.main} dispose={null} /> : null}
       {on.bloom ? <primitive object={fx.bloom} dispose={null} /> : null}
       <primitive object={fx.tone} dispose={null} />
       {on.grade ? <primitive object={fx.grade} dispose={null} /> : null}
-      {on.grain ? <primitive object={fx.grain} dispose={null} /> : null}
     </EffectComposer>
   ), [fx, on]);
   const cam = camera as THREE.PerspectiveCamera;
-  target.copy(world.update(id, f, cam, scene));
+  world.update(id, f, cam, scene);
   noInkFallback(world.root);
-  const d = dofAt(f);
-  cam.getWorldDirection(fwd);
-  if (d.focus) fpt.set(...d.focus(f)); else fpt.copy(target);
-  fx.lens.focus = Math.max(0.3, fpt.sub(cam.position).dot(fwd));
-  fx.lens.cInf = d.cInf;
-  gradeFor(fx.grade, SHOTS[id - 1].light);
-  fx.grain.seed = f;
+  gradeFor(fx.grade, SHOTS[Math.max(0, Math.min(SHOTS.length - 1, id - 1))].light);
   return (
     <>
       <primitive object={world.root} dispose={null} />
@@ -108,15 +94,27 @@ const Inner: React.FC<{ id: number; kit: Kit }> = ({ id, kit }) => {
   );
 };
 
-const dprOverride = () => (getInputProps() as { post?: { dpr?: number } }).post?.dpr;
 const ShotView: React.FC<{ id: number; kit: Kit; alpha: number }> = ({ id, kit, alpha }) => (
   <AbsoluteFill style={{ opacity: alpha }}>
-    <ThreeCanvas width={1080} height={1920} {...(dprOverride() ? { dpr: dprOverride() } : {})} shadows gl={{ antialias: false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0 }}
-      camera={{ fov: 40, near: 0.2, far: 1500 }}>
+    <ThreeCanvas width={1080} height={1920} shadows gl={{ antialias: false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0 }}
+      camera={{ fov: 44, near: 0.2, far: 1500 }}>
       <Inner id={id} kit={kit} />
     </ThreeCanvas>
   </AbsoluteFill>
 );
+
+// Clean 1-word (or short word) centered pop caption matching the attached emotional short
+function activeWord(t: number): { w: string; age: number } | null {
+  const words = TIMINGS.words || [];
+  for (let i = 0; i < words.length; i++) {
+    const wc = words[i];
+    const nextT = i + 1 < words.length ? words[i + 1].t0 : wc.t1 + 0.35;
+    if (t >= wc.t0 && t < Math.min(nextT, wc.t1 + 0.28)) {
+      return { w: wc.w, age: Math.max(0, t - wc.t0) };
+    }
+  }
+  return null;
+}
 
 export const BridgeShort: React.FC = () => {
   const f = useCurrentFrame();
@@ -125,102 +123,84 @@ export const BridgeShort: React.FC = () => {
 
   const t = f / FPS;
   const shot = shotAt(f);
-  const isManga = f >= MANGA_A && f < MANGA_B;
-  const flash = f >= FLASH_AT && f < FLASH_AT + 3 ? [0.92, 0.56, 0.24][f - FLASH_AT] : 0;
-  const boltA = t >= LIGHTNING_A && t < LIGHTNING_A + 0.14 ? 0.52 * (1 - (t - LIGHTNING_A) / 0.14) : 0;
-  const boltB = t >= LIGHTNING_B && t < LIGHTNING_B + 0.12 ? 0.42 * (1 - (t - LIGHTNING_B) / 0.12) : 0;
-  const whiteAlpha = Math.max(flash, boltA, boltB);
-  const capTop = shot.cap_pos === "top";
-  const popK = Math.min(1, (f - shot.a) / 5);
-  const popScale = 1.0 + 0.08 * (1 - popK);
+  const word = activeWord(t);
+  const thunderFlash = shot.thunder && (t - shot.start > 0.18 && t - shot.start < 0.38)
+    ? 0.42 * Math.max(0, 1 - (t - shot.start - 0.18) / 0.20)
+    : 0;
+  const shatterFlash = Math.abs(t - SHATTER_T) < 0.25 && t >= SHATTER_T
+    ? 0.85 * Math.max(0, 1 - (t - SHATTER_T) / 0.25)
+    : 0;
+  const flash = Math.max(thunderFlash, shatterFlash);
+  const popScale = word ? 1.0 + 0.10 * Math.max(0, 1 - word.age / 0.08) : 1.0;
 
   return (
-    <AbsoluteFill style={{ background: "#cfe3f2" }}>
+    <AbsoluteFill style={{ background: "#23304f" }}>
       <style>{fontCss}</style>
-      <AbsoluteFill style={{ filter: isManga ? "grayscale(1) contrast(1.9) brightness(1.06)" : undefined }}>
-        {layersAt(f).map((l, i) => <ShotView key={i ? "over" : "base"} id={l.id} kit={kit} alpha={l.alpha} />)}
-      </AbsoluteFill>
+      {layersAt(f).map((l, i) => <ShotView key={i ? "over" : "base"} id={l.id} kit={kit} alpha={l.alpha} />)}
 
-      {/* Manga speed lines + selective crimson slash outside grayscale filter */}
-      {isManga && (
+      {/* Slanted comic rain streaks during the night storm */}
+      {shot.rain && (
         <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-          {SPEED_LINES.map((l, idx) => {
-            const rad = (l.a * Math.PI) / 180;
-            const cx = 540, cy = 1040;
+          {RAIN_DROPS.map((d, i) => {
+            const y = ((d.y0 + t * d.spd) % 2100) - 120;
+            const x = ((d.x - t * 220) % 1140 + 1140) % 1140 - 30;
             return (
-              <line
-                key={idx}
-                x1={cx + Math.cos(rad) * l.r0}
-                y1={cy + Math.sin(rad) * l.r0}
-                x2={cx + Math.cos(rad) * 1350}
-                y2={cy + Math.sin(rad) * 1350}
-                stroke={idx % 5 === 0 ? "#ffffff" : "#080808"}
-                strokeWidth={l.w * 2.4}
-                strokeOpacity={idx % 5 === 0 ? 0.72 : 0.76}
-              />
+              <line key={i} x1={x} y1={y} x2={x - 22} y2={y + d.len} stroke="#d7e6ff" strokeWidth={i % 4 === 0 ? 3.2 : 2.0} strokeOpacity={d.op} strokeLinecap="round" />
             );
           })}
-          <line x1={120} y1={1250} x2={960} y2={1080} stroke="#e11d38" strokeWidth={8} strokeOpacity={0.86} />
         </svg>
       )}
 
-      {/* Subtle caption readability scrim */}
-      {!capTop && (shot.caption_pre || shot.caption_gold) && (
-        <div style={{
-          position: "absolute", left: 0, right: 0, bottom: 0, height: 480,
-          background: "linear-gradient(to top, rgba(16,10,24,0.62) 0%, rgba(16,10,24,0.18) 55%, rgba(16,10,24,0) 100%)",
-          pointerEvents: "none",
-        }} />
-      )}
+      {/* Soft cinematic vignette for emotional depth */}
+      <AbsoluteFill style={{
+        background: shot.light === "storm"
+          ? "radial-gradient(ellipse at center, rgba(0,0,0,0) 44%, rgba(8,12,28,0.62) 100%)"
+          : "radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(20,12,24,0.28) 100%)",
+        pointerEvents: "none",
+      }} />
 
-      {/* Opening title card */}
-      {shot.title_card && t < 2.2 && (
+      {/* Opening title card (top safe area, fades cleanly) */}
+      {t < 2.8 && (
         <div style={{
-          position: "absolute", top: 132, left: 0, right: 0, textAlign: "center",
+          position: "absolute", top: 120, left: 0, right: 0, textAlign: "center",
           fontFamily: "'PlayfairDisplay', Georgia, serif", pointerEvents: "none",
-          opacity: t < 1.8 ? 1 : Math.max(0, 1 - (t - 1.8) / 0.4),
+          opacity: t < 2.2 ? 1 : Math.max(0, 1 - (t - 2.2) / 0.6),
         }}>
-          <div style={{ fontSize: 34, letterSpacing: 8, color: "#ffd14a", fontWeight: 700, WebkitTextStroke: "2px #241726", paintOrder: "stroke fill", textShadow: "0 4px 12px rgba(0,0,0,0.85)" }}>
-            IN THIS TOWN
+          <div style={{ fontSize: 32, letterSpacing: 7, color: "#ffd875", fontWeight: 700, WebkitTextStroke: "2px #241726", paintOrder: "stroke fill", textShadow: "0 4px 12px rgba(0,0,0,0.75)" }}>
+            {TIMINGS.kicker || "IN THIS TOWN"}
           </div>
-          <div style={{ fontSize: 64, color: "#ffffff", fontWeight: 900, marginTop: 6, WebkitTextStroke: "4px #241726", paintOrder: "stroke fill", textShadow: "0 6px 20px rgba(0,0,0,0.88)" }}>
-            The Never-Blink Gate
+          <div style={{ fontSize: 64, color: "#ffffff", fontWeight: 900, marginTop: 4, WebkitTextStroke: "4px #241726", paintOrder: "stroke fill", textShadow: "0 6px 20px rgba(0,0,0,0.85)" }}>
+            {TIMINGS.title || "The Lantern Bridge"}
           </div>
         </div>
       )}
 
-      {/* Dynamic Playfair serif captions */}
-      {(shot.caption_pre || shot.caption_gold) && (
+      {/* @SUNBLOXSHORT-style single-word crisp synced caption */}
+      {word && word.w.trim() && (
         <div style={{
           position: "absolute",
-          ...(capTop ? { top: 145 } : { bottom: 265 }),
-          left: 56, right: 56, textAlign: "center",
-          fontFamily: "'PlayfairDisplay', Georgia, serif",
+          top: "52%",
+          left: 48, right: 48, textAlign: "center",
+          fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif",
           pointerEvents: "none",
-          transform: `scale(${popScale.toFixed(3)})`,
+          transform: `translateY(-50%) scale(${popScale.toFixed(3)})`,
         }}>
-          {shot.caption_pre && (
-            <div style={{
-              fontSize: 54, fontWeight: 700, color: "#ffffff", lineHeight: 1.08,
-              WebkitTextStroke: "4.5px #241726", paintOrder: "stroke fill",
-              textShadow: "0 6px 20px rgba(0,0,0,0.9)",
-            }}>
-              {shot.caption_pre}
-            </div>
-          )}
-          {shot.caption_gold && (
-            <div style={{
-              fontSize: 84, fontWeight: 900, color: isManga ? "#ff3344" : "#ffd14a", lineHeight: 1.04, marginTop: 4,
-              WebkitTextStroke: "6.5px #241726", paintOrder: "stroke fill",
-              textShadow: "0 8px 26px rgba(0,0,0,0.94)",
-            }}>
-              {shot.caption_gold}
-            </div>
-          )}
+          <span style={{
+            fontSize: 78, fontWeight: 900, color: "#ffffff",
+            WebkitTextStroke: "6px #1b1220", paintOrder: "stroke fill",
+            textShadow: "0 8px 24px rgba(0,0,0,0.82)",
+            letterSpacing: -1,
+          }}>
+            {word.w}
+          </span>
         </div>
       )}
 
-      {whiteAlpha > 0 && <AbsoluteFill style={{ background: "#fffaf0", opacity: whiteAlpha, pointerEvents: "none" }} />}
+      {/* Gentle sunrise/storm fade */}
+      {t > (TIMINGS.duration || 160) - 1.4 && (
+        <AbsoluteFill style={{ background: "#fff0cf", opacity: Math.min(0.88, (t - ((TIMINGS.duration || 160) - 1.4)) / 1.4), pointerEvents: "none" }} />
+      )}
+      {flash > 0 && <AbsoluteFill style={{ background: shatterFlash > 0 ? "#fff3c8" : "#e8f2ff", opacity: flash, pointerEvents: "none" }} />}
     </AbsoluteFill>
   );
 };
