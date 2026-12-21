@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - feat/zelva-never-blink
+    paths-ignore:
+      - "zelva/scripts/diag_zelva.mjs"
+      - ".github/workflows/diag_zelva.yml"
   workflow_dispatch:
 
 permissions:

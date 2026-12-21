@@ -1,0 +1,44 @@
+name: Diag Zelva Post Stack
+
+on:
+  push:
+    branches:
+      - feat/zelva-never-blink
+    paths:
+      - "zelva/scripts/diag_zelva.mjs"
+      - ".github/workflows/diag_zelva.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install deps & Chromium
+        working-directory: zelva
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq \
+            libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
+            libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+            libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libgl1 || true
+          npm install --legacy-peer-deps --no-audit --no-fund
+          npx remotion browser ensure
+      - name: Run 7-case WebGL diagnostic
+        working-directory: zelva
+        env:
+          REMOTION_GL: swangle
+        run: |
+          node scripts/diag_zelva.mjs
+          ls -lh ../diag_out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zelva-diag-stills
+          path: diag_out/
+          retention-days: 3
+          if-no-files-found: ignore
