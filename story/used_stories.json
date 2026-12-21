@@ -1,5 +1,19 @@
 {
-  "used_ids": [],
-  "used_titles": [],
-  "runs": []
+  "used_ids": [
+    "fb_circle_crown"
+  ],
+  "used_titles": [
+    "The Ten-Second Crown"
+  ],
+  "runs": [
+    {
+      "date": "2026-12-21T14:55:15Z",
+      "id": "fb_circle_crown",
+      "title": "The Ten-Second Crown",
+      "theme": "arena_gold",
+      "duration": 37.42,
+      "shots": 16,
+      "source": "fallback_bank"
+    }
+  ]
 }
