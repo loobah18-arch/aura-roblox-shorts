@@ -1,18 +1,23 @@
 {
   "used_ids": [
-    "lantern_bridge"
+    "lantern_bridge",
+    "20261222_the_brass_fish_tradition"
   ],
   "used_titles": [
-    "The Lantern Bridge"
+    "The Lantern Bridge",
+    "The Brass Fish Tradition"
   ],
   "used_names": [
     "Leo",
     "Nora",
     "Ethan",
-    "Maya"
+    "Maya",
+    "Garrick",
+    "Liora"
   ],
   "used_archetypes": [
-    "siblings_sacrifice_glass_lanterns"
+    "siblings_sacrifice_glass_lanterns",
+    "ferryman_and_cartographer"
   ],
   "runs": [
     {
@@ -21,6 +26,14 @@
       "title": "The Lantern Bridge",
       "archetype": "siblings_sacrifice_glass_lanterns",
       "source": "legacy_seeded"
+    },
+    {
+      "date": "2026-12-22T07:35:10.880362Z",
+      "id": "20261222_the_brass_fish_tradition",
+      "title": "The Brass Fish Tradition",
+      "archetype": "ferryman_and_cartographer",
+      "premise": "A dropped brass token turns a ferryman\u2019s slip into a village-wide Friday sourdough ritual.",
+      "source": "groq:openai/gpt-oss-120b"
     }
   ]
 }
