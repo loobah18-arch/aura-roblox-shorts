@@ -417,6 +417,7 @@ def main():
                 "rain": bool(seg.get("rain", False)),
                 "thunder": bool(seg.get("thunder", False)),
                 "sfx": seg.get("sfx"),
+                "actor": seg.get("actor"),
                 "text": text,
                 "start": round(start_s, 3),
                 "spoken_end": round(start_s + dur, 3),

@@ -236,8 +236,8 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
   const isPartnerAlone = s.scene === "nora_alone" || s.scene === "partner_alone";
   const isClimax = s.scene === "shatter" || s.scene === "climax_moment";
   const noraMoodExpr: Expr =
-    postShatter ? "laugh"
-    : isPartnerAlone ? "cry"
+    postShatter && (s.light === "sunrise" || s.mood === "joy" || s.mood === "hope" || s.mood === "climax") ? "laugh"
+    : isPartnerAlone ? (s.mood === "sad" || s.mood === "tense" ? "cry" : "sad")
     : s.mood === "sad" ? "sad"
     : s.mood === "joy" ? "laugh"
     : s.mood === "tense" || s.mood === "climax" ? "pained"
@@ -287,13 +287,17 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
     return out;
   }
 
-  // -------- SPECIAL SCENE: Hero standing alone high on the stone tower balcony overlooking dawn --------
+  // -------- SPECIAL SCENE: Character standing atop the stone tower balcony overlooking the town --------
   if (s.scene === "tower_balcony") {
-    out.places.push(person(cam, "hero", HERO_CAST, 1, BALCONY_AT[0], BALCONY_AT[1], BALCONY_AT[2], {
-      mode: "stand", expr: "soft_smile", blink: lidAt(t, 11), phase: q((t * 0.6) % 1, 24),
+    const bRole = s.actor === "partner" ? "partner" : s.actor === "third" ? "third" : "hero";
+    const bOutfit = bRole === "partner" ? PARTNER_CAST : bRole === "third" ? THIRD_CAST : HERO_CAST;
+    const bScale = bRole === "partner" ? PARTNER_SCALE : bRole === "third" ? 0.98 : HERO_SCALE;
+    out.places.push(person(cam, bRole, bOutfit, bRole === "third" ? 7 : bRole === "partner" ? 3 : 1, BALCONY_AT[0], BALCONY_AT[1], BALCONY_AT[2], {
+      mode: "stand", expr: s.mood === "joy" ? "laugh" : "soft_smile", blink: lidAt(t, 11), phase: q((t * 0.6) % 1, 24),
       facing: -1, headTilt: 2,
-      ...(USE_LANTERNS ? { lantern: { bright: 0.0, tint: "#ffcf5c", broken: true, side: -1 as const, scale: 0.92 } } : {}),
-    }, HERO_SCALE));
+      ...(s.mood === "joy" && !USE_LANTERNS ? { wave: q(Math.sin(t * 7.0), 20) } : {}),
+      ...(USE_LANTERNS && bRole === "hero" ? { lantern: { bright: 0.0, tint: "#ffcf5c", broken: true, side: -1 as const, scale: 0.92 } } : {}),
+    }, bScale));
     blob(out, BALCONY_AT[0], BALCONY_AT[1], BALCONY_AT[2], 0.95);
     return out;
   }

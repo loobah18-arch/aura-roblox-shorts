@@ -17,6 +17,7 @@ export type SegRaw = {
   rain?: boolean;
   thunder?: boolean;
   sfx?: string | null;
+  actor?: "hero" | "partner" | "third";
   text: string;
   start: number;
   spoken_end: number;
@@ -109,6 +110,7 @@ export type ShotDef = {
   rain: boolean;
   thunder: boolean;
   sfx: string | null;
+  actor?: "hero" | "partner" | "third";
   start: number;
   end: number;
 };
@@ -128,12 +130,13 @@ export const SHOTS: ShotDef[] = TIMINGS.segments.map((s, i) => ({
   rain: !!s.rain,
   thunder: !!s.thunder,
   sfx: s.sfx ?? null,
+  actor: s.actor,
   start: s.start,
   end: s.end,
 }));
 
 export const SHATTER_SEG = SHOTS.find((s) => s.sfx === "shatter" || s.scene === "shatter");
-export const CLIMAX_SEG = SHATTER_SEG ?? SHOTS.find((s) => s.scene === "climax_moment" || s.sfx === "bell_toll");
+export const CLIMAX_SEG = SHATTER_SEG ?? SHOTS.find((s) => s.scene === "climax_moment");
 export const HAS_SHATTER_FLASH = Boolean(SHATTER_SEG && SHATTER_SEG.sfx === "shatter");
 export const SHATTER_T = SHATTER_SEG ? SHATTER_SEG.start + Math.min(1.1, (SHATTER_SEG.end - SHATTER_SEG.start) * 0.35) : 9999;
 export const CLIMAX_T = CLIMAX_SEG ? CLIMAX_SEG.start + Math.min(1.1, (CLIMAX_SEG.end - CLIMAX_SEG.start) * 0.35) : 9999;

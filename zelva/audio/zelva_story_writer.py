@@ -44,7 +44,7 @@ PREFERRED_MODELS = [
 
 # Phrases & names blocked to guarantee zero copying of reference videos or Lantern Bridge
 BANNED_PHRASES = [
-    "ethan", "maya", "leo", "nora", "lantern bridge",
+    "ethan", "maya", "leo", "nora", "lantern bridge", "garrick", "liora", "maren", "brass fish",
     "hospital", "timer", "countdown", "dumbest math",
     "whole saturday", "too much sugar", "pinky promise", "pinky",
     "loud. obnoxious. perfect", "hair she won't let",
@@ -377,10 +377,58 @@ def validate_and_normalize(story: dict, history: dict, archetype_key: str, palet
     segs[-1]["rain"] = False
     segs[-1]["thunder"] = False
 
-    # Enforce word count sweet spot (target ~130-168s, safely under YouTube 180s cap)
+    # Check word count sweet spot (target ~2m20s - 2m45s, safely under YouTube 180s cap)
     wc = sum(len(s["text"].split()) for s in segs)
-    if wc < 310 or wc > 515:
-        return None, f"Word count {wc} outside 310-515 range"
+    if wc < 390 or wc > 515:
+        return None, f"Word count {wc} outside 390-515 range (need ~2.5 min movie)"
+
+    # Reject dangling cut-off sentences
+    bad_end = re.compile(r"\b(across|and|but|or|the|a|an|of|to|with|into|from|for|that|which|because)\.$", re.I)
+    for i, s in enumerate(segs):
+        if bad_end.search(s["text"].strip()):
+            return None, f"Segment {i + 1} ends awkwardly: {s['text'][-35:]!r}"
+
+    # Require first-person conversational "I" storytelling (unless explicitly bypassed for fallback check)
+    full_narration = " ".join(s["text"] for s in segs)
+    if not story.get("_skip_fp_check"):
+        fp_hits = len(re.findall(r"\b(i|i'm|i've|i'd|i'll|my|me|mine)\b", full_narration, re.I))
+        open_fp = len(re.findall(r"\b(i|i'm|i've|my|me)\b", " ".join(s["text"] for s in segs[:3]), re.I))
+        if fp_hits < 12 or open_fp < 1:
+            return None, f"Story must be told in warm first-person 'I' voice (found {fp_hits} total, {open_fp} in opening)"
+        stiff_words = ("gilds", "sighs softly", "mutters about", "glints like", "whispers that", "market square")
+        low_n = full_narration.lower()
+        for sw in stiff_words:
+            if sw in low_n:
+                return None, f"Too fairy-tale/bookish phrasing ({sw!r}) — write natural spoken English"
+
+    # Expressive mood-matched pacing & pauses (fix flat identical rate/pitch/pause!)
+    rates = {s["rate"] for s in segs}
+    pauses = {s["pause_after"] for s in segs}
+    if len(rates) <= 2 or len(pauses) <= 2:
+        mood_pace = {
+            "sad": ("+2%", "-2Hz", 0.62),
+            "gentle": ("+4%", "-1Hz", 0.48),
+            "warm": ("+6%", "-1Hz", 0.42),
+            "joy": ("+9%", "+1Hz", 0.38),
+            "tense": ("+8%", "-1Hz", 0.44),
+            "climax": ("+1%", "-2Hz", 0.80),
+            "hope": ("+5%", "-1Hz", 0.56),
+        }
+        for s in segs:
+            if s["scene"] == "bridge_run":
+                s["rate"], s["pitch"], s["pause_after"] = "+12%", "-1Hz", 0.32
+            elif s["scene"] == "climax_moment":
+                s["rate"], s["pitch"], s["pause_after"] = "+1%", "-2Hz", 0.82
+            else:
+                rt, pt, pa = mood_pace.get(s["mood"], ("+6%", "-1Hz", 0.44))
+                s["rate"], s["pitch"], s["pause_after"] = rt, pt, pa
+        segs[-1]["rate"], segs[-1]["pitch"], segs[-1]["pause_after"] = "+3%", "-1Hz", 0.78
+
+    # Optional actor assignment for balcony/window shots
+    for i, s in enumerate(segs):
+        raw_actor = segs_raw[i].get("actor") if i < len(segs_raw) and isinstance(segs_raw[i], dict) else None
+        if raw_actor in ("hero", "partner", "third"):
+            s["actor"] = raw_actor
 
     # Anti-copy filter
     joined = " ".join(full_text_parts).lower()
@@ -397,10 +445,10 @@ def validate_and_normalize(story: dict, history: dict, archetype_key: str, palet
             return None, f"Character name {nm!r} already used in a previous story"
 
     lights_used = {s["light"] for s in segs}
-    if len(lights_used) < 2:
-        return None, "Story needs at least 2 lighting moods for visual variety"
+    if len(lights_used) < 3:
+        return None, "Story needs at least 3 lighting moods (e.g. day, golden, storm/sunrise) for visual arc"
 
-    kicker = str(story.get("kicker", "BRIDGE TOWN")).strip().upper()[:22] or "BRIDGE TOWN"
+    kicker = str(story.get("kicker", "IN THIS TOWN")).strip().upper()[:22] or "IN THIS TOWN"
     sid = f"{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d')}_{slugify(title)}"
     return {
         "id": sid,
@@ -421,40 +469,53 @@ def build_prompts(history: dict, archetype_key: str, archetype_desc: str, shape_
     banned_titles = history.get("used_titles", [])[-25:]
     banned_names = history.get("used_names", [])[-40:]
     system = (
-        "You are an award-winning short animated film writer crafting ONE 100% original, warm, clever, emotionally memorable "
-        "vertical storybook movie (~2.5 minutes, 380-460 words total) set in a painted European river-bridge town. "
-        "Output ONLY valid JSON matching the requested schema, with zero markdown fences or commentary. "
-        "Style rules:\n"
-        "- Natural conversational American English, crisp short sentences, vivid concrete details, zero cliches.\n"
-        "- Do NOT put raw double-quote marks inside narration/dialogue strings (write spoken lines cleanly with single quotes or no quotes).\n"
-        "- Funny, tender, surprising, and complete from opening hook to satisfying ending.\n"
-        "- NEVER copy sibling-sacrifice plots, glass-lantern life timers, hospital stories, or lines like "
-        "'dumbest math', 'whole Saturday', 'pinky promise', 'too much sugar', 'she thinks we didn't notice', "
-        "'stopped walking her home', or 'Loud. Obnoxious. Perfect.'.\n"
-        "- Never use any previously used character names or titles."
+        "You are a viral animated YouTube Shorts storyteller writing ONE 100% original, deeply emotional, first-person "
+        "mini-movie (~2m30s, 430-490 words total) set in a painted European river-bridge town. "
+        "Output ONLY valid JSON matching the requested schema, with zero markdown fences or commentary.\n"
+        "VOICE & STYLE (THIS IS CRITICAL):\n"
+        "- ALWAYS first-person ('I', 'my', 'me'). Sound like a real teenager or young adult talking straight to a friend "
+        "about something unforgettable that happened to them — NOT a distant fairy-tale narrator.\n"
+        "- Short, punchy, breathable spoken sentences (5-13 words each!). Contractions welcome (didn't, couldn't, I'm, it's).\n"
+        "- Simple everyday American English. NO poetic/bookish words like 'gilds', 'sighs softly', 'mutters', 'glints', 'market square'.\n"
+        "- Use rhythm: short beat, short beat, punch. Leave emotional room.\n"
+        "- End the final line talking straight to the other character ('you').\n"
+        "ORIGINALITY RULES (STRICT):\n"
+        "- NEVER copy sibling-sacrifice plots, glass-lantern life timers, hospital stories, or lines/beats like "
+        "'I'm [Name]. Fourteen.', 'hair she won't let Mom brush', 'dumbest math', 'whole Saturday', 'pinky promise', "
+        "'too much sugar', 'she thinks we didn't notice', 'stopped walking her home', 'climbing alone so she won't see', "
+        "or 'Loud. Obnoxious. Perfect.'.\n"
+        "- Never reuse any previously used character names or titles."
     )
     hint_line = f"\nOptional user creative hint: {seed_hint}\n" if seed_hint else ""
-    user = f"""Write a BRAND-NEW story with this fresh setup:
-- Main cast pairing: {archetype_desc}
-- Narrative shape: {shape_desc}
-- Everyday town motif to weave in naturally: {motif}{hint_line}
+    user = f"""Write a BRAND-NEW first-person emotional mini-movie with this fresh setup:
+- Characters ('I' = hero, other lead = partner, plus one small town third character): {archetype_desc}
+- Story shape: {shape_desc}
+- Everyday town motif to weave into the world rule: {motif}{hint_line}
 - Already used titles (DO NOT repeat or imitate): {banned_titles}
 - Already used character names (DO NOT use): {banned_names}
 
-Visual staging available in our 3D town (ONLY use these exact values):
-- light: day | golden | storm | sunrise (start bright or golden, use storm/night only if it fits the plot, end on sunrise!)
+Follow this emotional 6-act pacing (21 to 24 segments, 430 to 490 words total -> ~2m30s spoken):
+- Act 1 (4 segs, day): Instant curiosity hook about a strange rule in this town + the quiet cost nobody talks about.
+- Act 2 (4 segs, day): Introduce myself ('I') and the partner with one funny/real specific habit each, plus a quiet moment involving the third character (town_window).
+- Act 3 (3 segs, day -> golden): I make a stubborn or clumsy mistake trying to fix things myself, and we see how much it hurt my partner (partner_alone, mood='sad').
+- Act 4 (3 segs, golden): One warm, funny afternoon together that makes you smile (swing_park or duo_bridge, mood='joy').
+- Act 5 (3 segs, storm, rain=true, first seg thunder=true & sfx='thunder'): A tense rainy night rush (bridge_run, sfx='heartbeat') where the rule/problem comes crashing down.
+- Act 6 (5 segs, storm -> sunrise): One quiet brave choice (climax_moment, mood='climax', pause_after=0.82), a brief quiet aftermath (tower_balcony with actor='hero' — or 'partner'/'third' if that person is on the tower!), and a warm sunrise payoff talking straight to 'you' (last seg MUST be sunrise_wide, sfx='birds').
+
+Allowed visual tags ONLY:
+- light: day | golden | storm | sunrise
 - scene: bridge_wide | duo_bridge | hero_cu | partner_cu | town_window | partner_alone | swing_park | bridge_run | climax_moment | tower_balcony | sunrise_wide
 - mood: warm | gentle | sad | joy | tense | climax | hope
 - sfx: null | bell_toll | paper_boat | swing | heartbeat | birds | thunder | lantern_chime | shatter
-  (Only set use_lanterns=true and sfx="shatter" if the plot genuinely centers on glass lanterns; otherwise set use_lanterns=false!)
-- IMPORTANT: town_window shows the third town character standing by a warm glowing cottage window (happy/warm or sad depending on mood).
-- Make sure the total narration across ALL segments is between 370 and 455 words (about 2m20s - 2m45s spoken, strictly under 3:00).
-- Use 19 to 22 segments (about 18-24 words per segment). Vary shot scenes so the same scene never repeats more than twice in a row.
+  (Keep use_lanterns=false and never use sfx='shatter' unless the plot literally centers on glass lanterns!)
+- actor (optional on tower_balcony): hero | partner | third (who is actually standing on the tower in that line).
+- Vary rate/pitch/pause_after by emotion! Sad: '+2%', '-2Hz', 0.62. Normal: '+6%', '-1Hz', 0.42. Joy: '+9%', '+1Hz', 0.38. Rush: '+12%', '-1Hz', 0.32. Climax: '+1%', '-2Hz', 0.82.
+- Do NOT put raw double-quote marks inside text strings. Make sure EVERY sentence ends completely with a real final word.
 
 Return ONLY this JSON object:
 {{
   "title": "Short Memorable Title",
-  "kicker": "BRIDGE TOWN",
+  "kicker": "IN THIS TOWN",
   "premise": "One-sentence summary of the original twist/plot.",
   "use_lanterns": false,
   "cast": {{
@@ -463,7 +524,7 @@ Return ONLY this JSON object:
     "third": {{"name": "FreshName3", "jacket": "#5d7a3a", "hat": "bonnet", "build": "adult"}}
   }},
   "segments": [
-    {{"act": 1, "light": "day", "scene": "bridge_wide", "mood": "warm", "pause_after": 0.45, "rate": "+6%", "pitch": "-1Hz", "rain": false, "thunder": false, "sfx": "birds", "text": "..."}}
+    {{"act": 1, "light": "day", "scene": "bridge_wide", "mood": "warm", "pause_after": 0.45, "rate": "+6%", "pitch": "-1Hz", "rain": false, "thunder": false, "sfx": null, "text": "..."}}
   ]
 }}"""
     return system, user
@@ -517,7 +578,8 @@ def main():
     history = load_history(history_path)
     if args.self_test:
         for fb in FALLBACK_STORIES:
-            norm, err = validate_and_normalize(fb, {"used_titles": [], "used_names": []}, fb["archetype"], fb["cast"])
+            fb_chk = {**fb, "_skip_fp_check": True}
+            norm, err = validate_and_normalize(fb_chk, {"used_titles": [], "used_names": []}, fb["archetype"], fb["cast"])
             if not norm:
                 raise SystemExit(f"Fallback failed validation: {fb['title']} -> {err}")
             wc = sum(len(s["text"].split()) for s in norm["segments"])
@@ -565,7 +627,7 @@ def main():
     if not chosen:
         used_titles = {t.lower() for t in history.get("used_titles", [])}
         cands = [f for f in FALLBACK_STORIES if f["title"].lower() not in used_titles] or list(FALLBACK_STORIES)
-        fb = rng.choice(cands)
+        fb = {**rng.choice(cands), "_skip_fp_check": True}
         chosen, err = validate_and_normalize(fb, {"used_titles": [], "used_names": []}, fb["archetype"], fb["cast"])
         if not chosen:
             raise SystemExit(f"Even fallback failed validation: {err}")

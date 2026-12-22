@@ -216,7 +216,9 @@ jobs:
               s = [x for x in segs if x.get("light") == "storm" or x.get("rain")]
               print(round(s[0]["start"] + 1.5, 2) if s else round(dur * 0.65, 2))
           elif mode == "climax":
-              s = [x for x in segs if x.get("scene") in ("climax_moment", "shatter") or x.get("sfx") in ("shatter", "bell_toll")]
+              s = [x for x in segs if x.get("scene") in ("climax_moment", "shatter")]
+              if not s:
+                  s = [x for x in segs if x.get("sfx") in ("shatter", "bell_toll")]
               print(mid(s[0]) if s else round(dur * 0.78, 2))
           elif mode == "balcony":
               s = [x for x in segs if x.get("scene") == "tower_balcony"]
