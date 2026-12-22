@@ -202,12 +202,12 @@ def trim_edges(wav: np.ndarray, pad_s: float = 0.04) -> tuple[np.ndarray, float]
     return wav[s0:s1], s0 / SR
 
 
-def build_emotional_score(segments: list[dict], total_s: float) -> tuple[np.ndarray, list[str]]:
+def build_emotional_score(segments: list[dict], total_s: float, title: str = "Bridge Town Story") -> tuple[np.ndarray, list[str]]:
     N = dsp.ns(total_s)
     music = np.zeros((2, N), dtype=np.float64)
     sfx = np.zeros((2, N), dtype=np.float64)
-    r = dsp.rng(777)
-    cues = ["# The Lantern Bridge — 48 kHz Emotional Soundtrack Cue Sheet\n"]
+    r = dsp.rng(sum(ord(ch) for ch in title) % 99991 + 77)
+    cues = [f"# {title} — 48 kHz Emotional Soundtrack Cue Sheet\n"]
 
     def put_s(buf, x, t, g=1.0):
         dsp.place(buf, np.asarray(x, dtype=np.float64), t, g)
@@ -249,6 +249,11 @@ def build_emotional_score(segments: list[dict], total_s: float) -> tuple[np.ndar
         # Specific story SFX locked cleanly to segment start
         if sx == "lantern_chime":
             put_m(sfx, inst.glock(inst.m2f(81), vel=0.52, r=r, dur=2.0), t0 + 0.12, p=-0.15, g=0.22)
+        elif sx == "bell_toll":
+            for bm, dt in [(62, 0.08), (69, 0.58), (74, 1.12)]:
+                put_m(sfx, inst.glock(inst.m2f(bm), vel=0.56, r=r, dur=2.8), t0 + dt, p=0.1 if bm % 2 else -0.1, g=0.26)
+            put_m(sfx, inst.vibes(inst.m2f(50), vel=0.52, r=r, dur=3.2), t0 + 0.08, p=0.0, g=0.28)
+            cues.append(f"- `{t0:.1f}s` bell chime ({seg['id']})")
         elif sx == "paper_boat":
             put_s(sfx, sg.water_bed(min(dur, 4.0), r, close=0.55), t0, 0.20)
         elif sx == "swing":
@@ -314,7 +319,7 @@ def build_emotional_score(segments: list[dict], total_s: float) -> tuple[np.ndar
                 m = ch[k % len(ch)] + (12 if k % 3 == 2 else 0)
                 put_s(music, felt_piano(inst.m2f(m), 2.6, vel=0.62, r=r), float(tt), 0.58)
             put_m(music, inst.vibes(inst.m2f(ch[-1] + 12), vel=0.40, r=r, dur=2.2), t0 + 0.3, p=-0.2, g=0.26)
-            if seg["id"] == "lb23_sunrise":
+            if seg.get("light") == "sunrise" and seg.get("sfx") == "birds":
                 for bm in [62, 66, 74, 81]:
                     put_m(music, inst.glock(inst.m2f(bm), vel=0.34, r=r, dur=2.4), t0 + 0.1 + (bm - 62) * 0.03, p=0.1, g=0.22)
         else:
@@ -444,7 +449,7 @@ def main():
             voice_track[i0:i1] += wav[: i1 - i0]
             spoken_samples += i1 - i0
 
-    bed, cues = build_emotional_score(seg_records, total_s)
+    bed, cues = build_emotional_score(seg_records, total_s, title=story.get("title", "Bridge Town Story"))
 
     # Gentle natural ducking (voice crisp in front, felt piano breathes up in pauses!)
     win = max(1, int(0.05 * SR))
@@ -493,7 +498,10 @@ def main():
     timings = {
         "id": story["id"],
         "title": story["title"],
-        "kicker": story.get("kicker", "IN THIS TOWN"),
+        "kicker": story.get("kicker", "BRIDGE TOWN"),
+        "premise": story.get("premise", ""),
+        "use_lanterns": bool(story.get("use_lanterns", True)),
+        "cast": story.get("cast"),
         "voice_engine": engine_used,
         "voice_name": active_voice if engine_used == "edge-tts" else kokoro_voice,
         "fps": fps,

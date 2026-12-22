@@ -25,10 +25,31 @@ export type SegRaw = {
   b: number;
 };
 
+export type CastOutfit = {
+  name?: string;
+  jacket?: string;
+  pants?: string;
+  boots?: string;
+  hat?: string | null;
+  hair?: string;
+  cap?: string;
+  sash?: string;
+  scarfTail?: boolean;
+  buttons?: string;
+  skin?: string;
+  moustache?: string;
+  dress?: string;
+  build?: "adult" | "stout" | "kid";
+};
+export type CastMap = { hero?: CastOutfit; partner?: CastOutfit; third?: CastOutfit };
+
 type TimingsFile = {
   id: string;
   title: string;
   kicker: string;
+  premise?: string;
+  use_lanterns?: boolean;
+  cast?: CastMap;
   fps: number;
   duration: number;
   total_frames: number;
@@ -112,8 +133,12 @@ export const SHOTS: ShotDef[] = TIMINGS.segments.map((s, i) => ({
 }));
 
 export const SHATTER_SEG = SHOTS.find((s) => s.sfx === "shatter" || s.scene === "shatter");
+export const CLIMAX_SEG = SHATTER_SEG ?? SHOTS.find((s) => s.scene === "climax_moment" || s.sfx === "bell_toll");
+export const HAS_SHATTER_FLASH = Boolean(SHATTER_SEG && SHATTER_SEG.sfx === "shatter");
 export const SHATTER_T = SHATTER_SEG ? SHATTER_SEG.start + Math.min(1.1, (SHATTER_SEG.end - SHATTER_SEG.start) * 0.35) : 9999;
-export const AFTER_SHATTER = SHATTER_T + 0.1;
+export const CLIMAX_T = CLIMAX_SEG ? CLIMAX_SEG.start + Math.min(1.1, (CLIMAX_SEG.end - CLIMAX_SEG.start) * 0.35) : 9999;
+export const AFTER_SHATTER = (SHATTER_SEG ? SHATTER_T : CLIMAX_T) + 0.1;
+export const SUNRISE_IDS = SHOTS.filter((s) => s.scene === "sunrise_wide").map((s) => s.id);
 
 export const XFADE: Record<number, number> = {};
 for (let i = 1; i < SHOTS.length; i++) {
@@ -165,12 +190,15 @@ export const camAt = (id: number, f: number): Cam => {
       }
       return { pos: lerpV([-0.25, D0 + 1.65, -17.3], [-0.05, D0 + 1.48, -19.2], g), look: [-0.05, D0 + 1.22, -23.1], fov: L(45, 39, g), roll: L(0.012, -0.01, g) };
     case "leo_cu":
+    case "hero_cu":
       return { pos: lerpV([0.92, D0 + 1.60, -19.4], [0.70, D0 + 1.54, -20.3], g), look: [LEO_AT[0], D0 + 1.38, LEO_AT[2]], fov: L(41, 36, g), roll: alt ? 0.014 : -0.014 };
     case "nora_cu":
+    case "partner_cu":
       return { pos: lerpV([-0.96, D0 + 1.24, -19.6], [-0.72, D0 + 1.18, -20.5], g), look: [NORA_AT[0], D0 + 1.06, NORA_AT[2]], fov: L(41, 36, g), roll: alt ? -0.012 : 0.012 };
     case "town_window":
       return { pos: lerpV([-12.5, D0 + 1.85, -30.5], [-12.2, D0 + 1.72, -31.8], g), look: [MOM_AT[0], D0 + 1.55, -36.3], fov: L(44, 38, g), roll: -0.01 };
     case "nora_alone":
+    case "partner_alone":
       return { pos: lerpV([0.2, D0 + 1.55, -17.8], [-0.55, D0 + 1.06, -20.4], g), look: [-1.15, D0 + 0.85, -23.4], fov: L(46, 37, g), roll: 0.018 };
     case "swing_park":
       return { pos: lerpV([PARK[0] + 0.65, D0 + 1.78, PARK[2] - 8.6], [PARK[0] - 0.55, D0 + 1.92, PARK[2] - 7.5], g), look: [PARK[0] + 0.2, D0 + 1.70, PARK[2]], fov: L(44, 40, g), roll: L(-0.012, 0.012, g) };
@@ -178,26 +206,27 @@ export const camAt = (id: number, f: number): Cam => {
       const bob = 0.08 * Math.sin(f * 0.72);
       return { pos: lerpV([0.85, D0 + 1.12 + bob, -16.8], [0.42, D0 + 1.25 + bob, -19.4], g), look: [0.18, D0 + 1.28, -23.2], fov: L(48, 41, g), roll: -0.04 + 0.012 * Math.sin(f * 0.35) };
     }
-    case "shatter": {
+    case "shatter":
+    case "climax_moment": {
       const t = f / FPS;
-      const shake = Math.abs(t - SHATTER_T) < 0.22 ? 0.07 * Math.sin((t - SHATTER_T) * 70) : 0;
+      const shake = Math.abs(t - CLIMAX_T) < 0.22 ? 0.07 * Math.sin((t - CLIMAX_T) * 70) : 0;
       return { pos: lerpV([0.12, D0 + 1.16, -18.8], [0.0, D0 + 1.08, -19.9], g), look: [shake, D0 + 0.96, -23.1], fov: L(44, 38, g), roll: 0.015 };
     }
     case "tower_balcony":
-      // Leo standing atop the stone tower cornice (y=17.9) overlooking the dawn sky with his darkened lantern!
+      // Hero standing atop the stone tower cornice (y=17.9) overlooking the dawn sky!
       return { pos: lerpV([1.85, 19.65, -31.8], [1.65, 19.4, -30.5], g), look: [BALCONY_AT[0], 19.25, BALCONY_AT[2]], fov: L(44, 38, g), roll: -0.01 };
     case "sunrise_wide":
-    default:
-      // Distinct ending choreography: Nora close-up -> Mom happy tears -> grand pull-back showing Leo high on tower!
-      if (s.slug === "lb23_sunrise") {
+    default: {
+      const si = SUNRISE_IDS.indexOf(s.id);
+      if (s.slug === "lb23_sunrise" || (SUNRISE_IDS.length >= 2 && si === 0)) {
         return { pos: lerpV([-1.05, D0 + 1.38, -17.6], [-0.82, D0 + 1.30, -19.0], g), look: [NORA_AT[0], D0 + 1.06, NORA_AT[2]], fov: L(46, 42, g), roll: 0.01 };
       }
-      if (s.slug === "lb24_mom") {
+      if (s.slug === "lb24_mom" || (SUNRISE_IDS.length >= 3 && si === 1)) {
         return { pos: lerpV([-1.35, D0 + 1.62, -19.6], [-1.05, D0 + 1.54, -20.8], g), look: [-1.1, D0 + 1.32, -23.8], fov: L(44, 40, g), roll: -0.01 };
       }
-      // Final wide sunrise shot (lb25_close): Nora & Mom laughing on the sunlit deck framed through the stone tower archway.
+      // Final wide sunrise shot: joyful characters framed through the stone tower archway.
       return { pos: lerpV([-0.3, D0 + 3.2, -33.5], [0.25, 13.8, -42.5], g), look: [-0.15, 12.2, -25.0], fov: L(56, 62, g), roll: 0.0 };
-  }
+    }
 };
 
 export const keyEnd = (_id: number, f: number) => f;

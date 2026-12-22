@@ -12,7 +12,7 @@ import { World, loadKit } from "./world";
 import { InkPass, noInkFallback } from "./ink";
 import { GradeEffect, GRADES, GRADE_STRENGTH, gradeFor } from "./grade";
 import { Kit } from "./build";
-import { TOTAL, FPS, SHOTS, TIMINGS, SHATTER_T, shotAt, layersAt } from "./story";
+import { TOTAL, FPS, SHOTS, TIMINGS, SHATTER_T, HAS_SHATTER_FLASH, shotAt, layersAt } from "./story";
 
 export const BRIDGE_FRAMES = TOTAL;
 export const BRIDGE_FPS = FPS;
@@ -127,7 +127,7 @@ export const BridgeShort: React.FC = () => {
   const thunderFlash = shot.thunder && (t - shot.start > 0.18 && t - shot.start < 0.38)
     ? 0.42 * Math.max(0, 1 - (t - shot.start - 0.18) / 0.20)
     : 0;
-  const shatterFlash = Math.abs(t - SHATTER_T) < 0.25 && t >= SHATTER_T
+  const shatterFlash = HAS_SHATTER_FLASH && Math.abs(t - SHATTER_T) < 0.25 && t >= SHATTER_T
     ? 0.85 * Math.max(0, 1 - (t - SHATTER_T) / 0.25)
     : 0;
   const flash = Math.max(thunderFlash, shatterFlash);

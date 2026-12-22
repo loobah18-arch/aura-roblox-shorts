@@ -1,0 +1,26 @@
+{
+  "used_ids": [
+    "lantern_bridge"
+  ],
+  "used_titles": [
+    "The Lantern Bridge"
+  ],
+  "used_names": [
+    "Leo",
+    "Nora",
+    "Ethan",
+    "Maya"
+  ],
+  "used_archetypes": [
+    "siblings_sacrifice_glass_lanterns"
+  ],
+  "runs": [
+    {
+      "date": "2026-12-22T01:41:00+05:30",
+      "id": "lantern_bridge",
+      "title": "The Lantern Bridge",
+      "archetype": "siblings_sacrifice_glass_lanterns",
+      "source": "legacy_seeded"
+    }
+  ]
+}

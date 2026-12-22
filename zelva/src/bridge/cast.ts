@@ -10,9 +10,35 @@ import {
   fxShadow, fxContact, Outfit, Expr, FrontOpts, SideOpts,
 } from "./toon";
 import {
-  FPS, D0, PARK, SHOTS, LEO_AT, NORA_AT, MOM_AT, BALCONY_AT, SHATTER_T, AFTER_SHATTER,
-  deckY, clamp01, BridgeState, V3,
+  FPS, D0, PARK, SHOTS, TIMINGS, LEO_AT, NORA_AT, MOM_AT, BALCONY_AT, SHATTER_T, CLIMAX_T, HAS_SHATTER_FLASH, AFTER_SHATTER,
+  deckY, clamp01, BridgeState, V3, CastOutfit,
 } from "./story";
+
+const mergeOutfit = (base: Outfit, ov?: CastOutfit): Outfit => {
+  if (!ov) return base;
+  return {
+    ...base,
+    ...(ov.jacket ? { jacket: ov.jacket } : {}),
+    ...(ov.pants ? { pants: ov.pants } : {}),
+    ...(ov.boots ? { boots: ov.boots } : {}),
+    ...(ov.hat !== undefined ? { hat: ov.hat } : {}),
+    ...(ov.hair ? { hair: ov.hair } : {}),
+    ...(ov.cap ? { cap: ov.cap } : {}),
+    ...(ov.sash ? { sash: ov.sash } : {}),
+    ...(ov.scarfTail !== undefined ? { scarfTail: ov.scarfTail } : {}),
+    ...(ov.buttons ? { buttons: ov.buttons } : {}),
+    ...(ov.skin ? { skin: ov.skin } : {}),
+    ...(ov.moustache ? { moustache: ov.moustache } : {}),
+    ...(ov.dress ? { dress: ov.dress } : {}),
+    ...(ov.build ? { build: ov.build } : {}),
+  };
+};
+const HERO_CAST = mergeOutfit(LEO, TIMINGS.cast?.hero);
+const PARTNER_CAST = mergeOutfit(NORA, TIMINGS.cast?.partner);
+const THIRD_CAST = mergeOutfit(MOM, TIMINGS.cast?.third);
+const USE_LANTERNS = TIMINGS.use_lanterns !== undefined ? !!TIMINGS.use_lanterns : true;
+const PARTNER_SCALE = PARTNER_CAST.build === "kid" ? 0.76 : PARTNER_CAST.build === "stout" ? 1.04 : 0.96;
+const HERO_SCALE = HERO_CAST.build === "kid" ? 0.78 : HERO_CAST.build === "stout" ? 1.05 : 1.0;
 import { NOINK } from "./ink";
 import { cardShade, blobMaterial, CARD_K } from "./cardshade";
 
@@ -207,90 +233,93 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
     : s.mood === "tense" || s.mood === "climax" ? "nervous"
     : s.mood === "gentle" ? "soft_smile"
     : "smile";
+  const isPartnerAlone = s.scene === "nora_alone" || s.scene === "partner_alone";
+  const isClimax = s.scene === "shatter" || s.scene === "climax_moment";
   const noraMoodExpr: Expr =
     postShatter ? "laugh"
-    : s.scene === "nora_alone" ? "cry"
+    : isPartnerAlone ? "cry"
     : s.mood === "sad" ? "sad"
     : s.mood === "joy" ? "laugh"
     : s.mood === "tense" || s.mood === "climax" ? "pained"
     : "smile";
 
-  // -------- SPECIAL SCENE: Park Swing (Act 4 Best Day Ever — lantern set warmly on ground, Nora unobstructed!) --------
+  // -------- SPECIAL SCENE: Park Swing (chalk stars & warm sky!) --------
   if (s.scene === "swing_park") {
     const th = 0.38 * Math.sin(t * 2.1);
     const vel = Math.cos(t * 2.1);
     const kick = q(0.35 + 0.5 * vel, 30);
     const light = light2D(cam), lid = lidAt(t, 78);
     out.places.push({
-      key: `swing|nora|${kick}|${q(light)}|${lid}`, geo: "swing",
+      key: `swing|partner|${kick}|${q(light)}|${lid}`, geo: "swing",
       x: PARK[0], y: PARK[1] + 2.88, z: PARK[2], yaw: Math.PI, roll: th,
-      draw: (p) => swingKid(p, NORA, kick, "laugh", light, lid), size: [490, 1610, 0.7],
+      draw: (p) => swingKid(p, PARTNER_CAST, kick, "laugh", light, lid), size: [490, 1610, 0.7],
     });
     const px = PARK[0] + 1.25, pz = PARK[2] + 0.1;
     const so: SideOpts = { mode: "push", pose: q(Math.max(0, Math.sin(t * 2.1)), 30), expr: "grin", blink: lidAt(t, 77), light: light2D(cam), seed: 1 };
     out.places.push({
-      key: `S|leo|${fkey(so)}`, x: px, y: D0, z: pz, mirror: false, yaw: Math.PI,
-      draw: (p) => bodySide(p, LEO, so), size: [1080, 1800, 1.8],
+      key: `S|hero|${fkey(so)}`, x: px, y: D0, z: pz, mirror: false, yaw: Math.PI,
+      draw: (p) => bodySide(p, HERO_CAST, so), size: [1080, 1800, 1.8],
     });
-    blob(out, px, D0, pz, 1.0);
-    // Leo's lantern resting safely on the sand behind his heels (clear of Nora's face!)
-    out.fx.push({
-      key: `lantern|park|${q(0.92 + 0.04 * Math.sin(t * 7), 16)}`, cw: 320, ch: 420,
-      draw: (p) => fxLantern(p, 0.92, "#ffcb5e", false),
-      x: PARK[0] + 2.15, y: D0 + 0.42, z: PARK[2] - 0.1, w: 0.58, h: 0.76, soft: true,
-    });
+    blob(out, px, D0, pz, HERO_SCALE);
+    if (USE_LANTERNS) {
+      out.fx.push({
+        key: `lantern|park|${q(0.92 + 0.04 * Math.sin(t * 7), 16)}`, cw: 320, ch: 420,
+        draw: (p) => fxLantern(p, 0.92, "#ffcb5e", false),
+        x: PARK[0] + 2.15, y: D0 + 0.42, z: PARK[2] - 0.1, w: 0.58, h: 0.76, soft: true,
+      });
+    }
     out.fx.push({ key: "chalk", cw: 420, ch: 260, draw: fxChalkStars, x: PARK[0] + 0.2, y: D0 + 0.04, z: PARK[2] - 2.3, w: 3.2, h: 2.0, flat: true, soft: true });
     return out;
   }
 
-  // -------- SPECIAL SCENE: Mom crying by glowing cottage window (Act 2) --------
+  // -------- SPECIAL SCENE: Third character by softly glowing cottage window --------
   if (s.scene === "town_window") {
     out.fx.push({
       key: "windowglow", cw: 280, ch: 360, draw: fxWindowGlow,
       x: MOM_AT[0] + 0.35, y: D0 + 1.55, z: -36.18, w: 2.8, h: 2.8, soft: true,
     });
-    out.places.push(person(cam, "mom", MOM, 7, MOM_AT[0] + 0.3, D0, MOM_AT[2], {
-      mode: "stand", expr: "cry", blink: 0, facing: 1, headTilt: 4,
-      lantern: { bright: 0.72, tint: "#ffca62", side: 1, scale: 0.92 },
+    out.places.push(person(cam, "third", THIRD_CAST, 7, MOM_AT[0] + 0.3, D0, MOM_AT[2], {
+      mode: "stand", expr: s.mood === "sad" ? "cry" : s.mood === "joy" ? "laugh" : "soft_smile",
+      blink: s.mood === "sad" ? 0 : lidAt(t, 55), facing: 1, headTilt: s.mood === "sad" ? 4 : 0,
+      ...(USE_LANTERNS ? { lantern: { bright: 0.72, tint: "#ffca62", side: 1 as const, scale: 0.92 } } : {}),
     }, 0.96));
     blob(out, MOM_AT[0] + 0.3, D0, MOM_AT[2], 1.0);
     return out;
   }
 
-  // -------- SPECIAL SCENE: Leo standing alone high on the stone tower balcony overlooking dawn --------
+  // -------- SPECIAL SCENE: Hero standing alone high on the stone tower balcony overlooking dawn --------
   if (s.scene === "tower_balcony") {
-    out.places.push(person(cam, "leo", LEO, 1, BALCONY_AT[0], BALCONY_AT[1], BALCONY_AT[2], {
+    out.places.push(person(cam, "hero", HERO_CAST, 1, BALCONY_AT[0], BALCONY_AT[1], BALCONY_AT[2], {
       mode: "stand", expr: "soft_smile", blink: lidAt(t, 11), phase: q((t * 0.6) % 1, 24),
       facing: -1, headTilt: 2,
-      lantern: { bright: 0.0, tint: "#ffcf5c", broken: true, side: -1, scale: 0.92 },
-    }, 1.0));
+      ...(USE_LANTERNS ? { lantern: { bright: 0.0, tint: "#ffcf5c", broken: true, side: -1 as const, scale: 0.92 } } : {}),
+    }, HERO_SCALE));
     blob(out, BALCONY_AT[0], BALCONY_AT[1], BALCONY_AT[2], 0.95);
     return out;
   }
 
   // -------- MAIN BRIDGE SCENES --------
   const yLeo = deckY(LEO_AT[2], b), yNora = deckY(NORA_AT[2], b);
-  const leoX = s.scene === "nora_alone" ? 1.25 : s.scene === "shatter" ? 0.36 : LEO_AT[0];
-  const leoZ = s.scene === "nora_alone" ? -27.5 : LEO_AT[2];
-  const noraX = s.scene === "nora_alone" ? -1.15 : s.scene === "shatter" ? -0.36 : NORA_AT[0];
-  const noraZ = s.scene === "nora_alone" ? -23.4 : s.scene === "shatter" ? -23.05 : NORA_AT[2];
+  const leoX = isPartnerAlone ? 1.25 : isClimax ? 0.36 : LEO_AT[0];
+  const leoZ = isPartnerAlone ? -27.5 : LEO_AT[2];
+  const noraX = isPartnerAlone ? -1.15 : isClimax ? -0.36 : NORA_AT[0];
+  const noraZ = isPartnerAlone ? -23.4 : isClimax ? -23.05 : NORA_AT[2];
   const leoRun = s.scene === "bridge_run";
-  const leoKneel = s.scene === "shatter";
+  const leoKneel = isClimax;
 
-  // Leo: on sunrise_wide he watches proudly from high atop the stone tower cornice!
+  // Hero: on sunrise_wide watches proudly from high atop the stone tower cornice!
   if (s.scene === "sunrise_wide") {
-    out.places.push(person(cam, "leo", LEO, 1, BALCONY_AT[0], BALCONY_AT[1], BALCONY_AT[2], {
+    out.places.push(person(cam, "hero", HERO_CAST, 1, BALCONY_AT[0], BALCONY_AT[1], BALCONY_AT[2], {
       mode: "stand", expr: "soft_smile", blink: lidAt(t, 11), phase: q((t * 0.6) % 1, 24),
       facing: -1,
-      lantern: { bright: 0.0, tint: "#ffcf5c", broken: true, side: -1, scale: 0.9 },
-    }, 1.0));
-    out.places.push(person(cam, "mom", MOM, 7, -1.62, D0, -24.2, {
+      ...(USE_LANTERNS ? { lantern: { bright: 0.0, tint: "#ffcf5c", broken: true, side: -1 as const, scale: 0.9 } } : {}),
+    }, HERO_SCALE));
+    out.places.push(person(cam, "third", THIRD_CAST, 7, -1.62, D0, -24.2, {
       mode: "stand", expr: "laugh", blink: lidAt(t, 55), wave: q(Math.sin(t * 7), 20),
     }, 0.98));
     blob(out, -1.62, D0, -24.2, 1.0);
   } else {
-    // Leo holds his lantern right in his hand (side: -1 -> toward Nora!)
-    out.places.push(person(cam, "leo", LEO, 1, leoX, leoKneel ? yLeo - 0.04 : yLeo, leoZ, {
+    out.places.push(person(cam, "hero", HERO_CAST, 1, leoX, leoKneel ? yLeo - 0.04 : yLeo, leoZ, {
       mode: leoRun ? "march" : "stand",
       expr: leoMoodExpr,
       blink: lidAt(t, 11),
@@ -298,41 +327,45 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
       facing: -1,
       tilt: leoRun ? 6 : leoKneel ? -4 : 0,
       headTilt: s.mood === "sad" ? 3 : 0,
-      lantern: { bright: leoBright, tint: "#ffcf5c", broken: postShatter, side: -1, scale: leoKneel ? 1.1 : 1.0 },
-    }, 1.0));
-    blob(out, leoX, yLeo, leoZ, 1.02);
+      ...(USE_LANTERNS ? { lantern: { bright: leoBright, tint: "#ffcf5c", broken: postShatter, side: -1 as const, scale: leoKneel ? 1.1 : 1.0 } } : {}),
+      ...(!USE_LANTERNS && (s.mood === "joy" || s.mood === "hope") ? { wave: q(Math.sin(t * 6.0), 20) } : {}),
+    }, HERO_SCALE));
+    blob(out, leoX, yLeo, leoZ, HERO_SCALE);
   }
 
-  // Nora holds her lantern in her raised hand (side: +1 -> toward Leo!)
-  out.places.push(person(cam, "nora", NORA, 3, noraX, yNora, noraZ, {
-    mode: s.scene === "nora_alone" ? "sit" : "stand",
+  // Partner on bridge
+  out.places.push(person(cam, "partner", PARTNER_CAST, 3, noraX, yNora, noraZ, {
+    mode: isPartnerAlone ? "sit" : "stand",
     expr: noraMoodExpr,
     blink: noraMoodExpr === "cry" ? 0 : lidAt(t, 22),
     phase: q((t * (s.mood === "joy" ? 1.5 : 0.7)) % 1, 24),
     facing: 1,
     wave: s.mood === "joy" || postShatter ? q(Math.sin(t * 7.5), 20) : undefined,
-    lantern: { bright: noraBright, tint: postShatter ? "#ffe066" : "#ff9b5c", side: 1, scale: postShatter ? 1.16 : 0.96 },
-  }, 0.76));
-  blob(out, noraX, yNora, noraZ, 0.80);
+    ...(USE_LANTERNS ? { lantern: { bright: noraBright, tint: postShatter ? "#ffe066" : "#ff9b5c", side: 1 as const, scale: postShatter ? 1.16 : 0.96 } } : {}),
+  }, PARTNER_SCALE));
+  blob(out, noraX, yNora, noraZ, PARTNER_SCALE + 0.04);
 
-  // Shatter golden warmth burst (centered softly between their hands below faces!)
-  if (s.scene === "shatter" && t >= SHATTER_T - 0.05 && t < SHATTER_T + 1.2) {
+  // Shatter/climax golden warmth burst (only when story triggers shatter or climax_moment!)
+  if (isClimax && HAS_SHATTER_FLASH && t >= SHATTER_T - 0.05 && t < SHATTER_T + 1.2) {
     const u = clamp01((t - SHATTER_T + 0.05) / 1.25);
     out.fx.push({
       key: `shat|${q(u, 24)}`, cw: 600, ch: 600, draw: (p) => fxShatterBurst(p, q(u, 24)),
       x: 0.0, y: yNora + 0.74, z: noraZ + 0.42, w: 3.1, h: 3.1, soft: true,
     });
+  } else if (isClimax && t >= CLIMAX_T - 0.1 && t < CLIMAX_T + 1.8) {
+    const u = q((t * 0.45) % 1, 20);
+    out.fx.push({ key: `csparks|${u}`, cw: 300, ch: 400, draw: (p) => fxWarmSparks(p, u), x: 0.0, y: yNora + 1.25, z: noraZ + 0.45, w: 2.2, h: 2.8, soft: true });
   }
 
-  // Act 4 joy props
-  if (s.act === 4) {
+  // Playful props (paper boats + chalk stars during Act 4 or paper_boat SFX)
+  if (s.act === 4 || s.sfx === "paper_boat") {
     out.fx.push({ key: "pboat1", cw: 260, ch: 180, draw: fxPaperBoat, x: -0.95, y: D0 + 0.14, z: -22.2, w: 0.55, h: 0.38 });
     out.fx.push({ key: "pboat2", cw: 260, ch: 180, draw: fxPaperBoat, x: 0.9, y: D0 + 0.14, z: -21.8, w: 0.48, h: 0.34, rot: 0.15 });
     out.fx.push({ key: "chalk", cw: 420, ch: 260, draw: fxChalkStars, x: 0.0, y: D0 + 0.04, z: -21.2, w: 2.2, h: 1.4, flat: true, soft: true });
   }
 
-  // Golden floating sparks around Nora after Leo gives her all his light!
-  if (postShatter) {
+  // Golden floating sparks around partner during hopeful/joyful resolution
+  if (postShatter && (s.light === "sunrise" || USE_LANTERNS)) {
     const u = q((t * 0.42) % 1, 20);
     out.fx.push({ key: `sparks|${u}`, cw: 300, ch: 400, draw: (p) => fxWarmSparks(p, u), x: noraX, y: yNora + 1.4, z: noraZ + 0.45, w: 2.1, h: 2.7, soft: true });
   }
