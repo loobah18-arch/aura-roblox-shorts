@@ -35,9 +35,10 @@ VALID_HATS = ("hair", "cap", "tophat", "bonnet")
 
 PREFERRED_MODELS = [
     "openai/gpt-oss-120b",
-    "openai/gpt-oss-20b",
-    "qwen/qwen3-32b",
     "llama-3.3-70b-versatile",
+    "meta-llama/llama-4-scout-17b-16e-instruct",
+    "qwen/qwen3-32b",
+    "openai/gpt-oss-20b",
     "llama-3.1-8b-instant",
 ]
 
@@ -127,7 +128,11 @@ FALLBACK_STORIES = [
         "voice": "en-US-BrianNeural",
         "voice_fallbacks": ["en-US-GuyNeural"],
         "kokoro_fallback": "am_michael",
-        "cast": CAST_PALETTES[0],
+        "cast": {
+            "hero": {**CAST_PALETTES[0]["hero"], "name": "Arthur"},
+            "partner": {**CAST_PALETTES[0]["partner"], "name": "Sam"},
+            "third": {**CAST_PALETTES[0]["third"], "name": "Martha"},
+        },
         "segments": [
             {"id": "s01", "act": 1, "light": "day", "scene": "bridge_wide", "mood": "warm", "pause_after": 0.45, "rate": "+6%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": "birds", "text": "Every Tuesday at four o'clock, the old stone bridge in Vellmar heard a whistle so cheerful that even the pigeons walked instead of flying."},
             {"id": "s02", "act": 1, "light": "day", "scene": "hero_cu", "mood": "gentle", "pause_after": 0.5, "rate": "+4%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": None, "text": "Arthur was seventy-one, retired thirty Tuesdays ago, and still carried his postman's bag everywhere. He claimed it was for shopping. It was not."},
@@ -161,7 +166,11 @@ FALLBACK_STORIES = [
         "voice": "en-US-BrianNeural",
         "voice_fallbacks": ["en-US-GuyNeural"],
         "kokoro_fallback": "am_michael",
-        "cast": CAST_PALETTES[1],
+        "cast": {
+            "hero": {**CAST_PALETTES[1]["hero"], "name": "Tessa"},
+            "partner": {**CAST_PALETTES[1]["partner"], "name": "Ben"},
+            "third": {**CAST_PALETTES[1]["third"], "name": "Clara"},
+        },
         "segments": [
             {"id": "s01", "act": 1, "light": "day", "scene": "bridge_wide", "mood": "warm", "pause_after": 0.45, "rate": "+6%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": "birds", "text": "Vellmar had two clock towers, one at each end of the bridge, and two clockmakers who had not spoken politely since 2009."},
             {"id": "s02", "act": 1, "light": "day", "scene": "hero_cu", "mood": "gentle", "pause_after": 0.48, "rate": "+4%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": None, "text": "Tessa kept the east tower. She oiled her chime weekly, timed it with a metronome, and could hear a quarter-second drift through a closed door."},
@@ -222,23 +231,27 @@ def discover_groq_models(api_key: str) -> list[str]:
         print(f"[WARN] Groq model discovery failed: {exc}")
         return list(PREFERRED_MODELS)
     ordered = [m for m in PREFERRED_MODELS if m in avail]
-    # Also add any other non-whisper/non-guard chat model if preferred list missed
+    # Only add real English chat/instruct models if preferred list missed
+    skip_words = ("whisper", "guard", "tts", "playai", "embed", "safeguard", "orpheus", "canopylabs", "allam", "audio", "compound")
     for m in sorted(avail):
-        if m not in ordered and not any(bad in m.lower() for bad in ("whisper", "guard", "tts", "playai", "embed", "safeguard")):
+        if m not in ordered and not any(bad in m.lower() for bad in skip_words):
             ordered.append(m)
     return ordered[:6] or list(PREFERRED_MODELS)
 
 
-def call_groq(api_key: str, model: str, system_prompt: str, user_prompt: str) -> str:
-    body = json.dumps({
+def call_groq(api_key: str, model: str, system_prompt: str, user_prompt: str, use_json_mode: bool = True) -> str:
+    payload = {
         "model": model,
-        "temperature": 0.95,
-        "max_tokens": 3600,
+        "temperature": 0.9,
+        "max_tokens": 6000,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
-    }).encode("utf-8")
+    }
+    if use_json_mode:
+        payload["response_format"] = {"type": "json_object"}
+    body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         "https://api.groq.com/openai/v1/chat/completions",
         data=body,
@@ -249,8 +262,14 @@ def call_groq(api_key: str, model: str, system_prompt: str, user_prompt: str) ->
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=75) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if use_json_mode and exc.code == 400:
+            print(f"[WARN] {model} rejected response_format=json_object; retrying plain")
+            return call_groq(api_key, model, system_prompt, user_prompt, use_json_mode=False)
+        raise
     return data["choices"][0]["message"]["content"]
 
 
@@ -407,6 +426,7 @@ def build_prompts(history: dict, archetype_key: str, archetype_desc: str, shape_
         "Output ONLY valid JSON matching the requested schema, with zero markdown fences or commentary. "
         "Style rules:\n"
         "- Natural conversational American English, crisp short sentences, vivid concrete details, zero cliches.\n"
+        "- Do NOT put raw double-quote marks inside narration/dialogue strings (write spoken lines cleanly with single quotes or no quotes).\n"
         "- Funny, tender, surprising, and complete from opening hook to satisfying ending.\n"
         "- NEVER copy sibling-sacrifice plots, glass-lantern life timers, hospital stories, or lines like "
         "'dumbest math', 'whole Saturday', 'pinky promise', 'too much sugar', 'she thinks we didn't notice', "
@@ -520,9 +540,10 @@ def main():
     api_key = os.environ.get("GROQ_API_KEY", "").strip()
     if api_key:
         models = discover_groq_models(api_key)
+        # Try the strongest model twice with JSON mode before moving down the list
+        model_plan = [models[0], models[0]] + models[1:3] if len(models) > 1 else models * 3
         sys_p, usr_p = build_prompts(history, archetype_key, archetype_desc, shape_desc, motif, args.seed_hint.strip())
-        for attempt in range(4):
-            model = models[attempt % len(models)]
+        for attempt, model in enumerate(model_plan[:4]):
             try:
                 print(f"[Groq] Attempt {attempt + 1}/4 using model={model} seed={archetype_key}...")
                 raw = call_groq(api_key, model, sys_p, usr_p)

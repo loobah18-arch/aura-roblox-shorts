@@ -227,6 +227,7 @@ export const camAt = (id: number, f: number): Cam => {
       // Final wide sunrise shot: joyful characters framed through the stone tower archway.
       return { pos: lerpV([-0.3, D0 + 3.2, -33.5], [0.25, 13.8, -42.5], g), look: [-0.15, 12.2, -25.0], fov: L(56, 62, g), roll: 0.0 };
     }
+  }
 };
 
 export const keyEnd = (_id: number, f: number) => f;
