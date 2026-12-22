@@ -1,11 +1,13 @@
 {
   "used_ids": [
     "lantern_bridge",
-    "20261222_the_brass_fish_tradition"
+    "20261222_the_brass_fish_tradition",
+    "20261222_fb_bell_rang_late"
   ],
   "used_titles": [
     "The Lantern Bridge",
-    "The Brass Fish Tradition"
+    "The Brass Fish Tradition",
+    "The Bell That Rang Late"
   ],
   "used_names": [
     "Leo",
@@ -13,11 +15,14 @@
     "Ethan",
     "Maya",
     "Garrick",
-    "Liora"
+    "Liora",
+    "Tessa",
+    "Ben"
   ],
   "used_archetypes": [
     "siblings_sacrifice_glass_lanterns",
-    "ferryman_and_cartographer"
+    "ferryman_and_cartographer",
+    "rival_clockmakers"
   ],
   "runs": [
     {
@@ -34,6 +39,14 @@
       "archetype": "ferryman_and_cartographer",
       "premise": "A dropped brass token turns a ferryman\u2019s slip into a village-wide Friday sourdough ritual.",
       "source": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "date": "2026-12-22T08:26:19.311354Z",
+      "id": "20261222_fb_bell_rang_late",
+      "title": "The Bell That Rang Late",
+      "archetype": "rival_clockmakers",
+      "premise": "Two rival clockmakers argue for years about whose tower chime is faster, until a river fog traps a paper-boat contest and only both bells, rung slightly out of tune together, can guide the children home.",
+      "source": "fallback:fb_bell_rang_late"
     }
   ]
 }
