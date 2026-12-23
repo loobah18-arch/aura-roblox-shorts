@@ -23,6 +23,7 @@ import os
 import random
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -83,8 +84,7 @@ UNFILMABLE_WORDS = [
 
 STIFF_PHRASES = [
     "gilds", "sighs softly", "mutters about", "glints like",
-    "whispers that", "market square", "in a manner suggesting",
-    "endured this", "weathered hands",
+    "in a manner suggesting", "endured this",
 ]
 
 ARCHETYPES = [
@@ -360,8 +360,8 @@ def validate_prose(prose: dict, history: dict) -> tuple[bool, str]:
             return False, f"Character name {nm!r} already used"
     beats = prose["beats"]
     wc = sum(len(b.split()) for b in beats)
-    if wc < 370 or wc > 515:
-        return False, f"Word count {wc} outside 370-515 range"
+    if wc < 340 or wc > 525:
+        return False, f"Word count {wc} outside 340-525 range"
 
     bad_end = re.compile(r"\b(across|and|but|or|the|a|an|of|to|with|into|from|for|that|which|because)\.$", re.I)
     for i, b in enumerate(beats):
@@ -807,7 +807,7 @@ def main():
                 print(f"[WARN] Step 1 parse failed (len={len(raw_prose)}): {err} | head={raw_prose[:120]!r}")
                 continue
             wc_now = sum(len(b.split()) for b in prose["beats"])
-            if 180 <= wc_now < 370:
+            if 180 <= wc_now < 340:
                 print(f"[Groq Step 1b] Expanding '{prose['title']}' from {wc_now}w to ~450w...")
                 exp_prompt = (
                     f"TITLE: {prose['title']}\nPREMISE: {prose['premise']}\nCAST: {' | '.join(prose['names'])}\n\n"
@@ -831,21 +831,31 @@ def main():
 
             print(f"[Groq Step 2] Directing {len(prose['beats'])} shots for '{prose['title']}'...")
             sp2, up2 = director_prompts(prose, prop_key, pref_weather)
-            raw_dir = call_groq(api_key, model, sp2, up2, json_mode=True, temp=0.3, max_tokens=6000)
-            shots_obj = extract_json_object(raw_dir)
-            if len(shots_obj.get("shots", [])) < len(prose["beats"]) and len(models) > 1:
-                alt_m = models[(attempt + 1) % len(models)]
-                print(f"[WARN] Director returned {len(shots_obj.get('shots', []))}/{len(prose['beats'])} shots; retrying Step 2 on {alt_m}")
-                raw_dir2 = call_groq(api_key, alt_m, sp2, up2, json_mode=True, temp=0.2, max_tokens=6000)
-                obj2 = extract_json_object(raw_dir2)
-                if len(obj2.get("shots", [])) > len(shots_obj.get("shots", [])):
-                    shots_obj = obj2
+            shots_obj = {"shots": []}
+            dir_models = [model] + [m for m in models if m != model]
+            for dm in dir_models:
+                try:
+                    raw_dir = call_groq(api_key, dm, sp2, up2, json_mode=True, temp=0.25, max_tokens=6000)
+                    cand_obj = extract_json_object(raw_dir)
+                    if len(cand_obj.get("shots", [])) > len(shots_obj.get("shots", [])):
+                        shots_obj = cand_obj
+                    if len(shots_obj.get("shots", [])) >= len(prose["beats"]):
+                        break
+                    print(f"[WARN] Director on {dm} returned {len(cand_obj.get('shots', []))}/{len(prose['beats'])} shots; trying next model")
+                except urllib.error.HTTPError as dexc:
+                    print(f"[WARN] Director HTTP {dexc.code} on {dm}; trying next model")
+                    if dexc.code == 429:
+                        time.sleep(2.5)
+                except Exception as dexc:
+                    print(f"[WARN] Director error on {dm}: {dexc}; trying next model")
             chosen_story = assemble_story(prose, shots_obj, arch_key, palette, prop_key, pref_weather)
             source = f"groq:{model}"
             break
         except urllib.error.HTTPError as exc:
             last_err = f"HTTP {exc.code}"
             print(f"[WARN] Groq HTTP {exc.code} on {model}")
+            if exc.code == 429:
+                time.sleep(3.0)
         except Exception as exc:
             last_err = str(exc)
             print(f"[WARN] Attempt {attempt + 1} failed on {model}: {exc}")
