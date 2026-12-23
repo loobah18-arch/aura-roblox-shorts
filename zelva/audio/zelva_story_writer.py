@@ -182,7 +182,7 @@ def discover_groq_models(api_key: str) -> list[str]:
     return ordered[:6] or list(PREFERRED_MODELS)
 
 
-def call_groq(api_key: str, model: str, system_prompt: str, user_prompt: str, json_mode: bool = False, temp: float = 0.88, max_tokens: int = 5000) -> str:
+def call_groq(api_key: str, model: str, system_prompt: str, user_prompt: str, json_mode: bool = False, temp: float = 0.85, max_tokens: int = 6000) -> str:
     payload = {
         "model": model,
         "temperature": temp,
@@ -192,6 +192,10 @@ def call_groq(api_key: str, model: str, system_prompt: str, user_prompt: str, js
             {"role": "user", "content": user_prompt},
         ],
     }
+    if "gpt-oss" in model:
+        payload.pop("max_tokens", None)
+        payload["max_completion_tokens"] = max_tokens
+        payload["reasoning_effort"] = "low"
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
     req = urllib.request.Request(
@@ -208,10 +212,26 @@ def call_groq(api_key: str, model: str, system_prompt: str, user_prompt: str, js
         with urllib.request.urlopen(req, timeout=75) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        if json_mode and exc.code == 400:
-            return call_groq(api_key, model, system_prompt, user_prompt, json_mode=False, temp=temp, max_tokens=max_tokens)
-        raise
-    return data["choices"][0]["message"]["content"]
+        if exc.code == 400 and (json_mode or "reasoning_effort" in payload):
+            payload.pop("response_format", None)
+            payload.pop("reasoning_effort", None)
+            if "max_completion_tokens" in payload:
+                payload["max_tokens"] = payload.pop("max_completion_tokens")
+            req2 = urllib.request.Request(
+                "https://api.groq.com/openai/v1/chat/completions",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "User-Agent": "aura-zelva-writer/2.0"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req2, timeout=75) as resp2:
+                data = json.loads(resp2.read().decode("utf-8"))
+        else:
+            raise
+    ch = data["choices"][0]
+    content = (ch["message"].get("content") or "").strip()
+    if not content:
+        print(f"[WARN] Empty content from {model} finish_reason={ch.get('finish_reason')}")
+    return content
 
 
 def extract_json_object(raw: str) -> dict:
@@ -262,10 +282,11 @@ def prose_prompts(history: dict, arch_desc: str, shape_desc: str, prop_key: str,
         "Line 2: PREMISE: <One crisp sentence summary>\n"
         "Line 3: CAST: <HeroName> | <PartnerName> | <ThirdName>\n"
         "Then blank line, then EXACTLY 22 numbered spoken beats (one per line):\n"
-        "1. <17-24 words of crisp spoken narration>\n"
+        "1. <2-3 short spoken sentences, 19-24 words! Example length (21 words): Every morning I walked past the red umbrella tied to the bridge rail. Nobody touched it. Not even in the rain.>\n"
         "2. ...\n"
         "...\n"
-        "22. <final warm line talking straight to 'you'>\n\n"
+        "22. <final warm 18-24 word line talking straight to 'you'>\n\n"
+        "TOTAL LENGTH: 430 to 495 words! Do NOT write short 10-word lines — every numbered beat needs 2-3 crisp spoken sentences!\n"
         "STYLE (CRITICAL):\n"
         "- ALWAYS first-person ('I', 'my', 'me'). Short, punchy spoken sentences (5-12 words each). Contractions welcome.\n"
         "- Simple real American English. NO poetic fluff ('gilds', 'sighs softly', 'mutters', 'glints', 'market square').\n"
@@ -707,12 +728,29 @@ def main():
             sp1, up1 = prose_prompts(history, arch_desc, shape_desc, prop_key, pref_weather, prop_desc, args.seed_hint.strip())
             if last_err:
                 up1 += f"\n\nIMPORTANT fix from previous rejected draft: {last_err}"
-            raw_prose = call_groq(api_key, model, sp1, up1, json_mode=False, temp=0.88, max_tokens=2800)
+            raw_prose = call_groq(api_key, model, sp1, up1, json_mode=False, temp=0.85, max_tokens=6000)
             prose, err = parse_prose(raw_prose)
             if not prose:
                 last_err = err
-                print(f"[WARN] Step 1 parse failed: {err}")
+                print(f"[WARN] Step 1 parse failed (len={len(raw_prose)}): {err} | head={raw_prose[:120]!r}")
                 continue
+            wc_now = sum(len(b.split()) for b in prose["beats"])
+            if 180 <= wc_now < 370:
+                print(f"[Groq Step 1b] Expanding '{prose['title']}' from {wc_now}w to ~450w...")
+                exp_prompt = (
+                    f"TITLE: {prose['title']}\nPREMISE: {prose['premise']}\nCAST: {' | '.join(prose['names'])}\n\n"
+                    + "\n".join(f"{i + 1}. {b}" for i, b in enumerate(prose["beats"]))
+                    + "\n\nKeep the exact TITLE, PREMISE, CAST, plot, first-person 'I' voice, and all numbered beats — "
+                    "but expand EACH numbered beat to 2-3 short crisp spoken sentences (19-24 words each) so the total reaches 430-480 words. "
+                    "Do NOT add forbidden places/objects (no kitchen, oven, hospital, car, phone, ship, lantern, timer). Plain text only."
+                )
+                raw_exp = call_groq(api_key, model, "You expand short spoken film scripts cleanly while keeping short punchy conversational sentences.", exp_prompt, json_mode=False, temp=0.55, max_tokens=6000)
+                exp_prose, exp_err = parse_prose(raw_exp)
+                if exp_prose:
+                    prose = exp_prose
+                    print(f"[Groq Step 1b] Expanded to {sum(len(b.split()) for b in prose['beats'])} words.")
+                else:
+                    print(f"[WARN] Expand parse failed: {exp_err}")
             ok, err = validate_prose(prose, history)
             if not ok:
                 last_err = err
