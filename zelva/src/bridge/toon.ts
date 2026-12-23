@@ -498,10 +498,12 @@ const BUILD: Record<Build, { a: number; torso: number; legs: number; tw: number 
   kid: { a: 112, torso: 0.85, legs: 1.0, tw: 0.72 },
 };
 
+export type HandPropKind = "letter" | "umbrella" | "flower" | "teacup" | "bell" | "key" | "book" | "paper_boat" | "gift_box";
 export type FrontOpts = {
   phase?: number; expr?: Expr; mode?: "march" | "stroll" | "stand" | "sit" | "fall"; look?: number; blink?: boolean | number; lift?: number;
   prop?: Prop; tilt?: number; headTilt?: number; wave?: number;
   lantern?: { bright: number; tint: string; broken?: boolean; side?: -1 | 1; scale?: number };
+  handProp?: { kind: HandPropKind; side?: -1 | 1 };
   /** canvas angle the key light comes FROM (painted crescent + thick outline side) */
   light?: number; facing?: -1 | 0 | 1; seed?: number;
 };
@@ -513,7 +515,7 @@ const footStroke = (p: Pen, a: P2, b: P2, w: number, col: string) => {
 
 export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const { phase = 0, expr = "neutral", mode = "march", look = 0, blink = false, lift = 60, prop = null, tilt = 0, headTilt = 0, wave,
-    lantern, light = DEF_LIGHT, facing = 0, seed = 1 } = opts;
+    lantern, handProp, light = DEF_LIGHT, facing = 0, seed = 1 } = opts;
   const Bd = BUILD[o.build ?? "adult"], skin = o.skin ?? SKIN, two = Math.PI * 2, lid = lidOf(blink);
   const H = headBlob(seed, Bd.a, facing), W = 2 * H.a, HH = 2 * H.b, u = W / 100;
   const tall = (1 + Bd.torso + Bd.legs) * HH, sole = 975;
@@ -579,7 +581,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const arms: Arm[] = [];
   if (mode === "sit") {
     for (const side of [-1, 1]) {
-      const hasL = lantern && (lantern.side ?? 1) === side;
+      const hasL = (lantern && (lantern.side ?? 1) === side) || (handProp && (handProp.side ?? 1) === side);
       arms.push({
         pts: hasL
           ? [sh(side), [tcx + side * (1.12 * T.a + 12 * u), sh(side)[1] + 0.14 * HH], [tcx + side * (1.28 * T.a + 18 * u), sh(side)[1] + 0.06 * HH]]
@@ -589,11 +591,13 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     }
   } else if (mode === "fall") for (const side of [-1, 1]) arms.push({ pts: [sh(side), [tcx + side * (1.15 * T.a + 12 * u), sh(side)[1] - 0.25 * HH], [tcx + side * (1.3 * T.a + 24 * u), sh(side)[1] - 0.68 * HH]], front: false });
   else {
+    const rightHeld = (lantern && (lantern.side ?? 1) === 1) || (handProp && (handProp.side ?? 1) === 1);
+    const leftHeld = (lantern && lantern.side === -1) || (handProp && handProp.side === -1);
     arms.push({ pts: prop === "shako" ? hang(-1, 0) : hang(-1, -sw), front: false });
     if (rifle) {
       const G = lerp2(R0, R1, 0.1);
       arms.push({ pts: [sh(1), [tcx + 1.12 * T.a + 5 * u, sh(1)[1] + 0.45 * HH], G], front: false });
-    } else if (wave !== undefined) {
+    } else if (wave !== undefined && !rightHeld) {
       const S = sh(1);
       arms.push({ pts: [S, [tcx + 1.1 * T.a + 10 * u + 3 * u * wave, S[1] - 0.22 * HH], [tcx + 1.18 * T.a + 16 * u + 12 * u * wave, S[1] - 0.6 * HH]], front: false });
     } else if (prop === "icecream") {
@@ -604,13 +608,25 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
       const E = lerp2([tcx + 1.1 * T.a + 10 * u, S[1] - 0.15 * HH], [tcx + 1.2 * T.a + 10 * u, S[1] + 0.3 * HH], k);
       const Hd = lerp2([tcx + 1.15 * T.a + 14 * u, S[1] - 0.55 * HH], [tcx + 1.45 * T.a + 22 * u, S[1] + 0.35 * HH], k);
       arms.push({ pts: [S, E, Hd], front: true });
-    } else if (lantern && (lantern.side ?? 1) === 1) {
+    } else if (rightHeld) {
       const S = sh(1);
-      arms.push({ pts: [S, [tcx + 1.18 * T.a + 12 * u, S[1] + 0.18 * HH], [tcx + 1.38 * T.a + 18 * u, S[1] + 0.42 * HH]], front: true });
+      const up = handProp?.kind === "umbrella" && (handProp.side ?? 1) === 1;
+      arms.push({
+        pts: up
+          ? [S, [tcx + 1.22 * T.a + 12 * u, S[1] - 0.08 * HH], [tcx + 1.38 * T.a + 16 * u, S[1] - 0.32 * HH]]
+          : [S, [tcx + 1.18 * T.a + 12 * u, S[1] + 0.18 * HH], [tcx + 1.38 * T.a + 18 * u, S[1] + 0.42 * HH]],
+        front: true,
+      });
     } else arms.push({ pts: hang(1, sw), front: false });
-    if (lantern && lantern.side === -1) {
+    if (leftHeld) {
       const S = sh(-1);
-      arms[0] = { pts: [S, [tcx - 1.18 * T.a - 12 * u, S[1] + 0.18 * HH], [tcx - 1.38 * T.a - 18 * u, S[1] + 0.42 * HH]], front: true };
+      const up = handProp?.kind === "umbrella" && handProp.side === -1;
+      arms[0] = {
+        pts: up
+          ? [S, [tcx - 1.22 * T.a - 12 * u, S[1] - 0.08 * HH], [tcx - 1.38 * T.a - 16 * u, S[1] - 0.32 * HH]]
+          : [S, [tcx - 1.18 * T.a - 12 * u, S[1] + 0.18 * HH], [tcx - 1.38 * T.a - 18 * u, S[1] + 0.42 * HH]],
+        front: true,
+      };
     }
   }
   const drawArm = (a: Arm) => { p.stroke(curve(a.pts[0], a.pts[1], a.pts[2]), 5.2 * u, armCol); p.dot(a.pts[2][0], a.pts[2][1], 5.5 * u); };
@@ -712,6 +728,13 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     g.restore();
     p.dot(hx, hy, 5.6 * u);
   }
+  if (handProp && handProp.kind !== "umbrella") {
+    const hpSide = handProp.side ?? 1;
+    const arm = arms.find((x) => x.front && Math.sign(x.pts[2][0] - tcx) === hpSide) ?? arms[hpSide > 0 ? 1 : 0];
+    const [hx, hy] = arm.pts[2];
+    drawHandProp(p, handProp.kind, hx, hy, u, hpSide);
+    p.dot(hx, hy, 5.4 * u);
+  }
   if (prop === "shako") { // carried by the left hand
     const [hx, hy] = arms[0].pts[2];
     p.poly([[hx - 14 * u, hy + 3 * u], [hx + 14 * u, hy + 3 * u], [hx + 16 * u, hy + 30 * u], [hx - 16 * u, hy + 30 * u]], "#3a3d47", 2.2 * u);
@@ -728,6 +751,14 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   hatOn(p, o, hp, H, 300, hc, light, seed, facing, false);
   const brim = !!o.hat && o.hat !== "hair" && o.hat !== "bonnet" && o.hat !== "cap" && o.hat !== "crown";
   faceFront(p, 300, hc, W, expr, facing, look, lid, brim, skin, o.moustache, o.build === "stout", o.glowEyes);
+  if (handProp && handProp.kind === "umbrella") {
+    const hpSide = handProp.side ?? 1;
+    const arm = arms.find((x) => x.front && Math.sign(x.pts[2][0] - tcx) === hpSide) ?? arms[hpSide > 0 ? 1 : 0];
+    const [hx, hy] = arm.pts[2];
+    p.rot = null;
+    drawHandProp(p, "umbrella", hx, hy, u, hpSide, crown - 18 * u);
+    p.dot(hx, hy, 5.4 * u);
+  }
   p.rot = null;
 };
 
@@ -1217,4 +1248,99 @@ export const fxWindowGlow = (p: Pen) => {
   gr.addColorStop(1, "rgba(255,150,50,0)");
   g.fillStyle = gr;
   g.fillRect(0, 0, 280, 360);
+};
+
+/** soft drifting translucent river-fog band (placed far behind characters so zero harsh edges) on 640 x 260 */
+export const fxFogMist = (p: Pen) => {
+  const g = p.g;
+  const gr = g.createRadialGradient(320, 130, 30, 320, 130, 290);
+  gr.addColorStop(0, "rgba(226,236,248,0.62)");
+  gr.addColorStop(0.5, "rgba(210,224,240,0.34)");
+  gr.addColorStop(1, "rgba(200,218,236,0)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 640, 260);
+};
+
+/** reusable hand-held props drawn right in the character's hand in crisp Zelva comic-ink style */
+export const drawHandProp = (p: Pen, kind: HandPropKind, hx: number, hy: number, u: number, side: number, crownTop = 180) => {
+  const ow = 3.2 * u;
+  switch (kind) {
+    case "letter": {
+      const w = 26 * u, h = 18 * u;
+      p.poly(rrect(hx - w, hy - h, hx + w, hy + h * 0.65, 3 * u), "#fbf1d8", ow);
+      p.stroke([[hx - w, hy - h], [hx, hy + 1 * u], [hx + w, hy - h]], ow * 0.85, INK);
+      p.ell(hx, hy + 1 * u, 5.2 * u, 5.2 * u, "#d13b3b", ow * 0.6);
+      break;
+    }
+    case "umbrella": {
+      const cx = hx - side * 42 * u;
+      const topY = Math.min(crownTop - 22 * u, hy - 148 * u);
+      p.band([[hx, hy + 20 * u], [cx, topY + 2 * u]], "#5a3c28", 5.2 * u, 1.4 * u, "round");
+      p.arc(hx + side * 6 * u, hy + 22 * u, 7 * u, 7 * u, 0, 180, 4.2 * u);
+      const canopy: P2[] = [];
+      for (let i = 0; i <= 14; i++) {
+        const a = Math.PI + (i / 14) * Math.PI;
+        canopy.push([cx + Math.cos(a) * 86 * u, topY + 42 * u + Math.sin(a) * 44 * u]);
+      }
+      canopy.push([cx + 46 * u, topY + 36 * u], [cx, topY + 46 * u], [cx - 46 * u, topY + 36 * u]);
+      p.poly(canopy, "#e0554f", ow * 1.15);
+      p.stroke([[cx, topY - 4 * u], [cx, topY + 44 * u]], ow * 0.65, "#9c2d29");
+      p.stroke([[cx, topY - 2 * u], [cx - 38 * u, topY + 38 * u]], ow * 0.65, "#9c2d29");
+      p.stroke([[cx, topY - 2 * u], [cx + 38 * u, topY + 38 * u]], ow * 0.65, "#9c2d29");
+      p.band([[cx, topY - 2 * u], [cx, topY - 12 * u]], "#5a3c28", 4.5 * u, 1.2 * u, "round");
+      break;
+    }
+    case "flower": {
+      p.band([[hx, hy + 10 * u], [hx + side * 6 * u, hy - 38 * u]], "#3f8d4e", 4.2 * u, 1.2 * u, "round");
+      p.ell(hx + side * 12 * u, hy - 14 * u, 10 * u, 5 * u, "#4ca65c", ow * 0.6);
+      const fx = hx + side * 6 * u, fy = hy - 44 * u;
+      for (const [dx, dy, c] of [[-9, 0, "#f26b6b"], [9, 0, "#f26b6b"], [0, -8, "#ff9973"], [0, 3, "#ffcf5c"]] as const)
+        p.ell(fx + dx * u, fy + dy * u, 9 * u, 11 * u, c, ow * 0.65);
+      break;
+    }
+    case "teacup": {
+      p.poly(rrect(hx - 14 * u, hy - 14 * u, hx + 14 * u, hy + 14 * u, 4 * u), "#f5efe1", ow);
+      p.arc(hx + side * 16 * u, hy, 7 * u, 8 * u, side > 0 ? -70 : 110, side > 0 ? 70 : 250, ow * 0.9);
+      p.ell(hx, hy - 13 * u, 13 * u, 3.8 * u, "#9e6231", ow * 0.5);
+      p.stroke([[hx - 5 * u, hy - 22 * u], [hx - 8 * u, hy - 32 * u], [hx - 3 * u, hy - 42 * u]], 2.2 * u, "rgba(255,255,255,0.85)");
+      p.stroke([[hx + 5 * u, hy - 20 * u], [hx + 8 * u, hy - 30 * u], [hx + 4 * u, hy - 40 * u]], 2.2 * u, "rgba(255,255,255,0.85)");
+      break;
+    }
+    case "bell": {
+      p.band([[hx, hy + 8 * u], [hx, hy - 14 * u]], "#6b4428", 5.6 * u, 1.4 * u, "round");
+      p.poly([[hx - 8 * u, hy - 14 * u], [hx + 8 * u, hy - 14 * u], [hx + 22 * u, hy + 18 * u], [hx - 22 * u, hy + 18 * u]], "#f0c243", ow);
+      p.ell(hx, hy + 18 * u, 22 * u, 5 * u, "#d9a226", ow * 0.8);
+      p.dot(hx, hy + 24 * u, 5.5 * u, "#5a3c28");
+      break;
+    }
+    case "key": {
+      p.ell(hx, hy - 16 * u, 13 * u, 13 * u, "#e8bc4c", ow);
+      p.ell(hx, hy - 16 * u, 5 * u, 5 * u, "#3b2c1a", ow * 0.6);
+      p.band([[hx, hy - 3 * u], [hx, hy + 34 * u]], "#e8bc4c", 6 * u, 1.6 * u, "round");
+      p.poly([[hx, hy + 20 * u], [hx + side * 14 * u, hy + 20 * u], [hx + side * 14 * u, hy + 28 * u], [hx, hy + 28 * u]], "#e8bc4c", ow * 0.7);
+      p.poly([[hx, hy + 29 * u], [hx + side * 10 * u, hy + 29 * u], [hx + side * 10 * u, hy + 36 * u], [hx, hy + 36 * u]], "#e8bc4c", ow * 0.7);
+      break;
+    }
+    case "book": {
+      p.poly(rrect(hx - 20 * u, hy - 26 * u, hx + 20 * u, hy + 22 * u, 4 * u), "#8e3240", ow);
+      p.poly(rrect(hx - 14 * u, hy - 21 * u, hx + 16 * u, hy + 17 * u, 2 * u), "#fbf0d9", ow * 0.65);
+      p.stroke([[hx - 14 * u, hy - 26 * u], [hx - 14 * u, hy + 22 * u]], ow * 0.85, "#591d27");
+      p.stroke([[hx - 8 * u, hy - 10 * u], [hx + 10 * u, hy - 10 * u]], 2 * u, "#b59d78");
+      p.stroke([[hx - 8 * u, hy - 1 * u], [hx + 10 * u, hy - 1 * u]], 2 * u, "#b59d78");
+      break;
+    }
+    case "paper_boat": {
+      p.poly([[hx - 28 * u, hy + 4 * u], [hx + 28 * u, hy + 4 * u], [hx + 16 * u, hy + 18 * u], [hx - 16 * u, hy + 18 * u]], "#f5f4f0", ow);
+      p.poly([[hx - 14 * u, hy + 4 * u], [hx, hy - 20 * u], [hx + 14 * u, hy + 4 * u]], "#ffffff", ow);
+      break;
+    }
+    case "gift_box": {
+      p.poly(rrect(hx - 22 * u, hy - 18 * u, hx + 22 * u, hy + 20 * u, 3 * u), "#e6b97a", ow);
+      p.poly([[hx - 5 * u, hy - 18 * u], [hx + 5 * u, hy - 18 * u], [hx + 5 * u, hy + 20 * u], [hx - 5 * u, hy + 20 * u]], "#d13f47", ow * 0.6);
+      p.poly([[hx - 22 * u, hy - 3 * u], [hx + 22 * u, hy - 3 * u], [hx + 22 * u, hy + 6 * u], [hx - 22 * u, hy + 6 * u]], "#d13f47", ow * 0.6);
+      p.ell(hx - 8 * u, hy - 22 * u, 9 * u, 6 * u, "#e8545c", ow * 0.6);
+      p.ell(hx + 8 * u, hy - 22 * u, 9 * u, 6 * u, "#e8545c", ow * 0.6);
+      break;
+    }
+  }
 };

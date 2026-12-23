@@ -1,4 +1,4 @@
-name: Preview Lantern Bridge Round 2 (Audio + 8 Stills)
+name: Storyboard Preview (2-Step First-Person Story + All Shots)
 
 on:
   push:
@@ -15,7 +15,7 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,21 +24,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install Python audio tools
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
-          pip install -q 'edge-tts>=7.0' soundfile numpy scipy
-          pip install -q 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
-          pip install -q 'kokoro>=0.9.4,<1.0' 'transformers>=4.48,<5.0'
-      - name: Build Round 2 audio + timings
+      - name: Generate 2-step first-person story (Groq, zero fallback)
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           mkdir -p diag_lantern_out
-          python3 zelva/audio/build_lantern_audio.py --story story/zelva/lantern_bridge.json --out-dir work --fps 24
+          python3 zelva/audio/zelva_story_writer.py \
+            --history story/used_zelva_stories.json \
+            --out diag_lantern_out/story.json \
+            --source-out diag_lantern_out/source.txt
+      - name: Install Python audio tools & Pillow
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+          pip install -q 'edge-tts>=7.0' soundfile numpy scipy pillow
+          pip install -q 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
+          pip install -q 'kokoro>=0.9.4,<1.0' 'transformers>=4.48,<5.0'
+      - name: Build voice + 48kHz emotional soundtrack
+        run: |
+          python3 zelva/audio/build_lantern_audio.py --story diag_lantern_out/story.json --out-dir work --fps 24
           ffmpeg -y -v error -i work/audio.wav -b:a 128k diag_lantern_out/audio.mp3
           cp work/cues.md diag_lantern_out/cues.md
           cp work/timings.json zelva/src/timings.json
           cat work/cues.md
-      - name: Install Zelva deps, typecheck, and render 8 key stills
+      - name: Install Zelva deps, typecheck, and render FULL storyboard grid
         working-directory: zelva
         env:
           REMOTION_GL: swangle
@@ -51,7 +59,25 @@ jobs:
           npx tsc --noEmit
           npx remotion browser ensure
           node scripts/diag_lantern.mjs
-          ls -lh ../diag_lantern_out/
+      - name: Stitch storyboard contact sheets (4x3 pages)
+        run: |
+          python3 - <<'PY'
+          import glob, math
+          from PIL import Image
+          files = sorted(glob.glob("diag_lantern_out/[0-9][0-9]_*.jpg"))
+          cols, rows = 4, 3
+          per = cols * rows
+          tw, th = 360, 640
+          for page in range(math.ceil(len(files) / per)):
+              chunk = files[page * per : (page + 1) * per]
+              grid = Image.new("RGB", (cols * tw, rows * th), (18, 12, 24))
+              for idx, fp in enumerate(chunk):
+                  im = Image.open(fp).resize((tw, th))
+                  grid.paste(im, ((idx % cols) * tw, (idx // cols) * th))
+              grid.save(f"diag_lantern_out/storyboard_p{page + 1}.jpg", quality=88)
+              print(f"Saved storyboard_p{page + 1}.jpg ({len(chunk)} panels)")
+          PY
+          ls -lh diag_lantern_out/
       - uses: actions/upload-artifact@v4
         with:
           name: lantern-r2-preview

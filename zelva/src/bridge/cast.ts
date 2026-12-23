@@ -6,9 +6,14 @@
 import * as THREE from "three";
 import {
   Pen, bodyFront, bodySide, swingKid, townsfolk, LEO, NORA, MOM, KID,
-  fxLantern, fxShatterBurst, fxWarmSparks, fxPaperBoat, fxChalkStars, fxWindowGlow,
-  fxShadow, fxContact, Outfit, Expr, FrontOpts, SideOpts,
+  fxLantern, fxShatterBurst, fxWarmSparks, fxPaperBoat, fxChalkStars, fxWindowGlow, fxFogMist,
+  fxShadow, fxContact, Outfit, Expr, FrontOpts, SideOpts, HandPropKind,
 } from "./toon";
+
+const VALID_EXPRS = new Set<Expr>(["neutral", "stern", "angry", "smirk", "grin", "laugh", "whistle", "nervous", "shock", "relief", "relief_open", "dazed", "smile", "smile_closed", "sad", "cry", "soft_smile"]);
+const VALID_HAND_PROPS = new Set<HandPropKind>(["letter", "umbrella", "flower", "teacup", "bell", "key", "book", "paper_boat", "gift_box"]);
+const safeExpr = (raw: string | undefined, fb: Expr): Expr => (raw && VALID_EXPRS.has(raw as Expr) ? (raw as Expr) : fb);
+const safeHandProp = (raw: string | null | undefined): HandPropKind | null => (raw && VALID_HAND_PROPS.has(raw as HandPropKind) ? (raw as HandPropKind) : null);
 import {
   FPS, D0, PARK, SHOTS, TIMINGS, LEO_AT, NORA_AT, MOM_AT, BALCONY_AT, SHATTER_T, CLIMAX_T, HAS_SHATTER_FLASH, AFTER_SHATTER,
   deckY, clamp01, BridgeState, V3, CastOutfit,
@@ -226,22 +231,39 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
     : 0.14 + 0.05 * Math.sin(t * 18.0);
   const leoBright = postShatter ? 0.0 : 0.96;
 
-  const leoMoodExpr: Expr =
+  const leoMoodExpr: Expr = safeExpr(
+    s.hero_expr,
     s.scene === "tower_balcony" || s.scene === "sunrise_wide" ? "soft_smile"
     : s.mood === "sad" ? "sad"
     : s.mood === "joy" ? "grin"
     : s.mood === "tense" || s.mood === "climax" ? "nervous"
     : s.mood === "gentle" ? "soft_smile"
-    : "smile";
+    : "smile"
+  );
   const isPartnerAlone = s.scene === "nora_alone" || s.scene === "partner_alone";
   const isClimax = s.scene === "shatter" || s.scene === "climax_moment";
-  const noraMoodExpr: Expr =
-    postShatter && (s.light === "sunrise" || s.mood === "joy" || s.mood === "hope" || s.mood === "climax") ? "laugh"
+  const noraMoodExpr: Expr = safeExpr(
+    s.partner_expr,
+    postShatter && (s.light === "sunrise" || s.mood === "joy" || s.mood === "hope") ? "laugh"
     : isPartnerAlone ? (s.mood === "sad" || s.mood === "tense" ? "cry" : "sad")
     : s.mood === "sad" ? "sad"
     : s.mood === "joy" ? "laugh"
-    : s.mood === "tense" || s.mood === "climax" ? "pained"
-    : "smile";
+    : s.mood === "tense" || s.mood === "climax" ? "nervous"
+    : "smile"
+  );
+  const thirdMoodExpr: Expr = safeExpr(
+    s.third_expr,
+    s.mood === "sad" ? "cry" : s.mood === "joy" ? "laugh" : s.mood === "tense" ? "nervous" : "soft_smile"
+  );
+  const heroHand = safeHandProp(s.hero_prop);
+  const partnerHand = safeHandProp(s.partner_prop);
+
+  // Soft drifting background fog mist when weather is "fog"
+  if (s.weather === "fog") {
+    const dx = Math.sin(t * 0.4) * 2.4;
+    out.fx.push({ key: "fogmist", cw: 640, ch: 260, draw: fxFogMist, x: dx, y: D0 + 3.2, z: -6.0, w: 32, h: 12, soft: true });
+    out.fx.push({ key: "fogmist", cw: 640, ch: 260, draw: fxFogMist, x: -dx * 0.8, y: D0 + 1.8, z: -12.0, w: 28, h: 9, soft: true });
+  }
 
   // -------- SPECIAL SCENE: Park Swing (chalk stars & warm sky!) --------
   if (s.scene === "swing_park") {
@@ -272,18 +294,32 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
     return out;
   }
 
-  // -------- SPECIAL SCENE: Third character by softly glowing cottage window --------
+  // -------- SPECIAL SCENE: Character by softly glowing cottage window --------
   if (s.scene === "town_window") {
+    const wRole = s.actor === "hero" ? "hero" : s.actor === "partner" ? "partner" : "third";
+    const wOutfit = wRole === "hero" ? HERO_CAST : wRole === "partner" ? PARTNER_CAST : THIRD_CAST;
+    const wExpr = wRole === "hero" ? leoMoodExpr : wRole === "partner" ? noraMoodExpr : thirdMoodExpr;
+    const wHand = wRole === "hero" ? heroHand : wRole === "partner" ? partnerHand : null;
+    const wScale = wRole === "partner" ? PARTNER_SCALE : wRole === "hero" ? HERO_SCALE : 0.96;
     out.fx.push({
       key: "windowglow", cw: 280, ch: 360, draw: fxWindowGlow,
       x: MOM_AT[0] + 0.35, y: D0 + 1.55, z: -36.18, w: 2.8, h: 2.8, soft: true,
     });
-    out.places.push(person(cam, "third", THIRD_CAST, 7, MOM_AT[0] + 0.3, D0, MOM_AT[2], {
-      mode: "stand", expr: s.mood === "sad" ? "cry" : s.mood === "joy" ? "laugh" : "soft_smile",
-      blink: s.mood === "sad" ? 0 : lidAt(t, 55), facing: 1, headTilt: s.mood === "sad" ? 4 : 0,
-      ...(USE_LANTERNS ? { lantern: { bright: 0.72, tint: "#ffca62", side: 1 as const, scale: 0.92 } } : {}),
-    }, 0.96));
-    blob(out, MOM_AT[0] + 0.3, D0, MOM_AT[2], 1.0);
+    out.places.push(person(cam, wRole, wOutfit, wRole === "third" ? 7 : wRole === "partner" ? 3 : 1, MOM_AT[0] + 0.3, D0, MOM_AT[2], {
+      mode: "stand", expr: wExpr,
+      blink: wExpr === "cry" ? 0 : lidAt(t, 55), facing: 1, headTilt: s.mood === "sad" ? 4 : 0,
+      ...(wHand ? { handProp: { kind: wHand, side: 1 as const } } : {}),
+      ...(USE_LANTERNS && !wHand ? { lantern: { bright: 0.72, tint: "#ffca62", side: 1 as const, scale: 0.92 } } : {}),
+    }, wScale));
+    blob(out, MOM_AT[0] + 0.3, D0, MOM_AT[2], wScale);
+    return out;
+  }
+
+  // -------- SPECIAL SCENE: River view (floating paper boats drifting below the bridge!) --------
+  if (s.scene === "river_view") {
+    const drift = (t * 0.65) % 6.0;
+    out.fx.push({ key: "pboat1", cw: 260, ch: 180, draw: fxPaperBoat, x: 4.5 + Math.sin(t * 0.9) * 0.4, y: 0.55, z: -12 + drift * 2.2, w: 1.55, h: 1.05 });
+    out.fx.push({ key: "pboat2", cw: 260, ch: 180, draw: fxPaperBoat, x: 7.2 + Math.cos(t * 0.7) * 0.5, y: 0.55, z: -6 + drift * 1.8, w: 1.25, h: 0.85, rot: 0.14 });
     return out;
   }
 
@@ -322,7 +358,7 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
       mode: "stand", expr: "laugh", blink: lidAt(t, 55), wave: q(Math.sin(t * 7), 20),
     }, 0.98));
     blob(out, -1.62, D0, -24.2, 1.0);
-  } else {
+  } else if (s.who !== "partner" && s.who !== "third") {
     out.places.push(person(cam, "hero", HERO_CAST, 1, leoX, leoKneel ? yLeo - 0.04 : yLeo, leoZ, {
       mode: leoRun ? "march" : "stand",
       expr: leoMoodExpr,
@@ -331,23 +367,27 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
       facing: -1,
       tilt: leoRun ? 6 : leoKneel ? -4 : 0,
       headTilt: s.mood === "sad" ? 3 : 0,
-      ...(USE_LANTERNS ? { lantern: { bright: leoBright, tint: "#ffcf5c", broken: postShatter, side: -1 as const, scale: leoKneel ? 1.1 : 1.0 } } : {}),
-      ...(!USE_LANTERNS && (s.mood === "joy" || s.mood === "hope") ? { wave: q(Math.sin(t * 6.0), 20) } : {}),
+      ...(heroHand ? { handProp: { kind: heroHand, side: -1 as const } } : {}),
+      ...(USE_LANTERNS && !heroHand ? { lantern: { bright: leoBright, tint: "#ffcf5c", broken: postShatter, side: -1 as const, scale: leoKneel ? 1.1 : 1.0 } } : {}),
+      ...(!USE_LANTERNS && !heroHand && (s.mood === "joy" || s.mood === "hope") ? { wave: q(Math.sin(t * 6.0), 20) } : {}),
     }, HERO_SCALE));
     blob(out, leoX, yLeo, leoZ, HERO_SCALE);
   }
 
   // Partner on bridge
-  out.places.push(person(cam, "partner", PARTNER_CAST, 3, noraX, yNora, noraZ, {
-    mode: isPartnerAlone ? "sit" : "stand",
-    expr: noraMoodExpr,
-    blink: noraMoodExpr === "cry" ? 0 : lidAt(t, 22),
-    phase: q((t * (s.mood === "joy" ? 1.5 : 0.7)) % 1, 24),
-    facing: 1,
-    wave: s.mood === "joy" || postShatter ? q(Math.sin(t * 7.5), 20) : undefined,
-    ...(USE_LANTERNS ? { lantern: { bright: noraBright, tint: postShatter ? "#ffe066" : "#ff9b5c", side: 1 as const, scale: postShatter ? 1.16 : 0.96 } } : {}),
-  }, PARTNER_SCALE));
-  blob(out, noraX, yNora, noraZ, PARTNER_SCALE + 0.04);
+  if (s.who !== "hero" && s.who !== "third") {
+    out.places.push(person(cam, "partner", PARTNER_CAST, 3, noraX, yNora, noraZ, {
+      mode: isPartnerAlone ? "sit" : "stand",
+      expr: noraMoodExpr,
+      blink: noraMoodExpr === "cry" ? 0 : lidAt(t, 22),
+      phase: q((t * (s.mood === "joy" ? 1.5 : 0.7)) % 1, 24),
+      facing: 1,
+      wave: !partnerHand && (s.mood === "joy" || (postShatter && s.light === "sunrise")) ? q(Math.sin(t * 7.5), 20) : undefined,
+      ...(partnerHand ? { handProp: { kind: partnerHand, side: 1 as const } } : {}),
+      ...(USE_LANTERNS && !partnerHand ? { lantern: { bright: noraBright, tint: postShatter ? "#ffe066" : "#ff9b5c", side: 1 as const, scale: postShatter ? 1.16 : 0.96 } } : {}),
+    }, PARTNER_SCALE));
+    blob(out, noraX, yNora, noraZ, PARTNER_SCALE + 0.04);
+  }
 
   // Shatter/climax golden warmth burst (only when story triggers shatter or climax_moment!)
   if (isClimax && HAS_SHATTER_FLASH && t >= SHATTER_T - 0.05 && t < SHATTER_T + 1.2) {
@@ -361,10 +401,12 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
     out.fx.push({ key: `csparks|${u}`, cw: 300, ch: 400, draw: (p) => fxWarmSparks(p, u), x: 0.0, y: yNora + 1.25, z: noraZ + 0.45, w: 2.2, h: 2.8, soft: true });
   }
 
-  // Playful props (paper boats + chalk stars during Act 4 or paper_boat SFX)
-  if (s.act === 4 || s.sfx === "paper_boat") {
+  // Playful props (paper boats + chalk stars ONLY when the story uses them!)
+  if (s.sfx === "paper_boat" || s.hero_prop === "paper_boat" || s.partner_prop === "paper_boat") {
     out.fx.push({ key: "pboat1", cw: 260, ch: 180, draw: fxPaperBoat, x: -0.95, y: D0 + 0.14, z: -22.2, w: 0.55, h: 0.38 });
     out.fx.push({ key: "pboat2", cw: 260, ch: 180, draw: fxPaperBoat, x: 0.9, y: D0 + 0.14, z: -21.8, w: 0.48, h: 0.34, rot: 0.15 });
+  }
+  if (s.scene === "swing_park" || s.act === 4) {
     out.fx.push({ key: "chalk", cw: 420, ch: 260, draw: fxChalkStars, x: 0.0, y: D0 + 0.04, z: -21.2, w: 2.2, h: 1.4, flat: true, soft: true });
   }
 

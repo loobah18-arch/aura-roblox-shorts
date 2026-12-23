@@ -16,8 +16,15 @@ export type SegRaw = {
   mood: string;
   rain?: boolean;
   thunder?: boolean;
+  weather?: "clear" | "rain" | "fog" | "snow" | "petals";
   sfx?: string | null;
   actor?: "hero" | "partner" | "third";
+  who?: "duo" | "hero" | "partner" | "third" | "crowd";
+  hero_prop?: string | null;
+  partner_prop?: string | null;
+  hero_expr?: string;
+  partner_expr?: string;
+  third_expr?: string;
   text: string;
   start: number;
   spoken_end: number;
@@ -109,8 +116,16 @@ export type ShotDef = {
   mood: string;
   rain: boolean;
   thunder: boolean;
+  weather: "clear" | "rain" | "fog" | "snow" | "petals";
   sfx: string | null;
   actor?: "hero" | "partner" | "third";
+  who?: "duo" | "hero" | "partner" | "third" | "crowd";
+  hero_prop?: string | null;
+  partner_prop?: string | null;
+  hero_expr?: string;
+  partner_expr?: string;
+  third_expr?: string;
+  text: string;
   start: number;
   end: number;
 };
@@ -127,10 +142,18 @@ export const SHOTS: ShotDef[] = TIMINGS.segments.map((s, i) => ({
   act: s.act,
   scene: s.scene,
   mood: s.mood,
-  rain: !!s.rain,
+  rain: !!s.rain || s.weather === "rain",
   thunder: !!s.thunder,
+  weather: (s.weather === "rain" || s.weather === "fog" || s.weather === "snow" || s.weather === "petals" ? s.weather : (s.rain ? "rain" : "clear")),
   sfx: s.sfx ?? null,
   actor: s.actor,
+  who: s.who,
+  hero_prop: s.hero_prop ?? null,
+  partner_prop: s.partner_prop ?? null,
+  hero_expr: s.hero_expr,
+  partner_expr: s.partner_expr,
+  third_expr: s.third_expr,
+  text: s.text,
   start: s.start,
   end: s.end,
 }));
@@ -216,8 +239,14 @@ export const camAt = (id: number, f: number): Cam => {
       return { pos: lerpV([0.12, D0 + 1.16, -18.8], [0.0, D0 + 1.08, -19.9], g), look: [shake, D0 + 0.96, -23.1], fov: L(44, 38, g), roll: 0.015 };
     }
     case "tower_balcony":
-      // Hero standing atop the stone tower cornice (y=17.9) overlooking the dawn sky!
+      // Character standing atop the stone tower cornice (y=17.9) overlooking the town!
       return { pos: lerpV([1.85, 19.65, -31.8], [1.65, 19.4, -30.5], g), look: [BALCONY_AT[0], 19.25, BALCONY_AT[2]], fov: L(44, 38, g), roll: -0.01 };
+    case "river_view":
+      // Looking over the wooden deck railing toward the painted blue river & town banks
+      return { pos: lerpV([0.65, D0 + 2.65, -18.5], [-0.45, D0 + 2.35, -16.2], g), look: [5.5, D0 - 3.6, -2.0], fov: L(52, 48, g), roll: 0.01 };
+    case "town_square":
+      // Sweeping view of the cobblestone town square, painted houses, and gathered townsfolk
+      return { pos: lerpV([2.6, D0 + 2.6, -26.5], [1.4, D0 + 2.2, -29.0], g), look: [-5.5, D0 + 1.5, -34.5], fov: L(52, 48, g), roll: -0.01 };
     case "sunrise_wide":
     default: {
       const si = SUNRISE_IDS.indexOf(s.id);

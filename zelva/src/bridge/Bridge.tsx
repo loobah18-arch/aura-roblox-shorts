@@ -45,6 +45,21 @@ const RAIN_DROPS = Array.from({ length: 48 }, (_, i) => ({
   spd: 1450 + (i % 3) * 420,
   op: i % 3 === 0 ? 0.36 : 0.22,
 }));
+const SNOW_FLAKES = Array.from({ length: 44 }, (_, i) => ({
+  x: (i * 89.3) % 1100,
+  y0: (i * 173.1) % 1960,
+  r: 3 + (i % 4) * 1.9,
+  spd: 150 + (i % 5) * 45,
+  drift: 28 + (i % 3) * 16,
+  op: 0.45 + (i % 3) * 0.18,
+}));
+const PETALS = Array.from({ length: 26 }, (_, i) => ({
+  x: (i * 113.7) % 1100,
+  y0: (i * 211.3) % 1960,
+  r: 8 + (i % 3) * 3,
+  spd: 190 + (i % 4) * 50,
+  col: ["#ffd0d8", "#ffe2bd", "#ffc0cb", "#fff0c8"][i % 4],
+}));
 
 const fontCss = `
 @font-face {
@@ -130,6 +145,7 @@ export const BridgeShort: React.FC = () => {
   const shatterFlash = HAS_SHATTER_FLASH && Math.abs(t - SHATTER_T) < 0.25 && t >= SHATTER_T
     ? 0.85 * Math.max(0, 1 - (t - SHATTER_T) / 0.25)
     : 0;
+  const storyboardMode = !!(getInputProps() as { storyboard?: boolean }).storyboard;
   const flash = Math.max(thunderFlash, shatterFlash);
   const popScale = word ? 1.0 + 0.10 * Math.max(0, 1 - word.age / 0.08) : 1.0;
 
@@ -138,7 +154,13 @@ export const BridgeShort: React.FC = () => {
       <style>{fontCss}</style>
       {layersAt(f).map((l, i) => <ShotView key={i ? "over" : "base"} id={l.id} kit={kit} alpha={l.alpha} />)}
 
-      {/* Slanted comic rain streaks during the night storm */}
+      {/* Weather overlays locked directly to shot.weather */}
+      {shot.weather === "fog" && (
+        <AbsoluteFill style={{
+          background: "linear-gradient(to top, rgba(218,229,240,0.52) 0%, rgba(212,226,238,0.22) 38%, rgba(212,226,238,0.06) 72%, rgba(212,226,238,0) 100%)",
+          pointerEvents: "none",
+        }} />
+      )}
       {shot.rain && (
         <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
           {RAIN_DROPS.map((d, i) => {
@@ -147,6 +169,24 @@ export const BridgeShort: React.FC = () => {
             return (
               <line key={i} x1={x} y1={y} x2={x - 22} y2={y + d.len} stroke="#d7e6ff" strokeWidth={i % 4 === 0 ? 3.2 : 2.0} strokeOpacity={d.op} strokeLinecap="round" />
             );
+          })}
+        </svg>
+      )}
+      {shot.weather === "snow" && (
+        <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+          {SNOW_FLAKES.map((d, i) => {
+            const y = ((d.y0 + t * d.spd) % 2040) - 60;
+            const x = ((d.x + Math.sin(t * 1.4 + i) * d.drift) % 1120 + 1120) % 1120 - 20;
+            return <circle key={i} cx={x} cy={y} r={d.r} fill="#ffffff" fillOpacity={d.op} />;
+          })}
+        </svg>
+      )}
+      {shot.weather === "petals" && (
+        <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+          {PETALS.map((d, i) => {
+            const y = ((d.y0 + t * d.spd) % 2040) - 60;
+            const x = ((d.x + Math.sin(t * 1.8 + i) * 44 - t * 40) % 1120 + 1120) % 1120 - 20;
+            return <ellipse key={i} cx={x} cy={y} rx={d.r} ry={d.r * 0.56} fill={d.col} fillOpacity={0.82} transform={`rotate(${(t * 55 + i * 37) % 360} ${x} ${y})`} />;
           })}
         </svg>
       )}
@@ -182,8 +222,19 @@ export const BridgeShort: React.FC = () => {
         </div>
       )}
 
-      {/* Lower-third single-word crisp synced caption (never covers any face!) */}
-      {word && word.w.trim() && (
+      {/* Storyboard verification banner (ONLY during fast preview renders) or crisp single-word captions */}
+      {storyboardMode ? (
+        <div style={{
+          position: "absolute", bottom: 36, left: 28, right: 28,
+          background: "rgba(18,12,24,0.88)", border: "3px solid #ffd875", borderRadius: 16,
+          padding: "16px 20px", fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif", color: "#fff",
+        }}>
+          <div style={{ fontSize: 22, color: "#ffd875", fontWeight: 700, marginBottom: 6 }}>
+            {`${shot.slug} · ${shot.scene} · ${shot.light}/${shot.weather} · H:${shot.hero_prop || "-"} P:${shot.partner_prop || "-"} · ${shot.hero_expr || "-"}/${shot.partner_expr || "-"}`}
+          </div>
+          <div style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.25 }}>{shot.text}</div>
+        </div>
+      ) : word && word.w.trim() && (
         <div style={{
           position: "absolute",
           bottom: 245,

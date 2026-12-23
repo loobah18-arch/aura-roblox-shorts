@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """
-Generates a brand-new, 100% ORIGINAL 2.5-min storybook movie JSON on every run
+2-Step First-Person Emotional Story Writer + Line-by-Line Visual Shot Director
 for the Zelva painted-3D river-bridge engine (loobah18-arch/aura-roblox-shorts).
 
-- Calls FREE Groq API (auto-discovers best active model: openai/gpt-oss-120b first)
-  when GROQ_API_KEY is set.
-- Tracks past titles, character names, and archetypes in story/used_zelva_stories.json
-  so no two runs ever repeat.
-- Hard anti-copy filter blocks any beat, name, or phrasing from earlier reference videos
-  or The Lantern Bridge.
-- Falls back cleanly to 2 original, non-copied backup stories ONLY if Groq is unavailable.
+Strict automation guarantees (zero human babysitting):
+  - Step 1 (plain prose, NO JSON clutter): Groq writes a complete 21-24 beat (~410-490 words)
+    first-person "I" emotional story matching The Lantern Bridge's storytelling rhythm,
+    using ONLY places, weather, and props that actually exist in our 3D town!
+  - Step 2 (strict JSON director): Groq tags EVERY spoken beat with its exact matching
+    camera, lighting, weather, characters, facial expressions, hand props, SFX, and pacing.
+  - Hard Python verifier + keyword-to-visual consistency guard guarantees every single
+    spoken line matches what appears on screen (letters, umbrellas, teacups, bells, keys,
+    flowers, books, paper boats, gift boxes, lanterns, rain, fog, snow, petals, swing, window, balcony, river).
+  - ZERO fallback stories: retries Groq up to 6 times across strong active models.
+    If all 6 attempts fail strict quality checks, exits non-zero cleanly so that day is skipped
+    and NO off-style or broken video is ever rendered or uploaded.
 """
 import argparse
 import datetime
@@ -23,11 +28,20 @@ import urllib.request
 from pathlib import Path
 
 VALID_LIGHTS = ("day", "golden", "storm", "sunrise")
+VALID_WEATHERS = ("clear", "rain", "fog", "snow", "petals")
 VALID_SCENES = (
     "bridge_wide", "duo_bridge", "hero_cu", "partner_cu", "town_window",
     "partner_alone", "swing_park", "bridge_run", "climax_moment", "tower_balcony",
-    "sunrise_wide",
+    "river_view", "town_square", "sunrise_wide",
 )
+VALID_WHO = ("duo", "hero", "partner", "third", "crowd")
+VALID_ACTORS = ("hero", "partner", "third")
+VALID_EXPRS = (
+    "neutral", "stern", "angry", "smirk", "grin", "laugh", "whistle",
+    "nervous", "shock", "relief", "relief_open", "dazed", "smile",
+    "smile_closed", "sad", "cry", "soft_smile",
+)
+VALID_PROPS = (None, "letter", "umbrella", "flower", "teacup", "bell", "key", "book", "paper_boat", "gift_box")
 VALID_MOODS = ("warm", "gentle", "sad", "joy", "tense", "climax", "hope")
 VALID_SFX = (None, "lantern_chime", "bell_toll", "paper_boat", "swing", "heartbeat", "shatter", "birds", "thunder")
 VALID_BUILDS = ("adult", "stout", "kid")
@@ -42,61 +56,75 @@ PREFERRED_MODELS = [
     "llama-3.1-8b-instant",
 ]
 
-# Phrases & names blocked to guarantee zero copying of reference videos or Lantern Bridge
+# Blocked names & reference copy-markers
 BANNED_PHRASES = [
-    "ethan", "maya", "leo", "nora", "lantern bridge", "garrick", "liora", "maren", "brass fish",
-    "hospital", "timer", "countdown", "dumbest math",
-    "whole saturday", "too much sugar", "pinky promise", "pinky",
+    "ethan", "maya", "leo", "nora", "lantern bridge",
+    "garrick", "liora", "maren", "brass fish",
+    "tessa", "ben", "clara", "bell that rang late",
+    "arthur", "sam", "whistling postman",
+    "timer", "countdown", "dumbest math", "whole saturday",
+    "too much sugar", "pinky promise", "pinky",
     "loud. obnoxious. perfect", "hair she won't let",
     "she thinks we didn't notice", "stopped walking her home",
     "stopped waiting after school", "shatter your glass",
     "crying behind the cottage window",
 ]
 
-# Wildly varied cast pairings, story shapes, and everyday town motifs
+# Unfilmable places/objects that do NOT exist in our painted river-bridge town
+UNFILMABLE_WORDS = [
+    "hospital", "doctor", "surgery", "ambulance",
+    "kitchen", "oven", "stove", "bedroom", "bathroom", "garage", "basement",
+    "classroom", "school bus", "chalkboard",
+    "airplane", "airport", "train station", "subway", "highway", "freeway", "traffic",
+    "truck", "motorcycle", "pirate ship", "three-masted", "submarine", "ocean", "spaceship",
+    "office", "elevator", "mall", "grocery", "smartphone", "iphone", "laptop", "computer",
+    "television", "video game", "bakery oven", "flour", "dough",
+]
+
+STIFF_PHRASES = [
+    "gilds", "sighs softly", "mutters about", "glints like",
+    "whispers that", "market square", "in a manner suggesting",
+    "endured this", "weathered hands",
+]
+
 ARCHETYPES = [
-    ("retired_postman_and_baker", "an elderly retired postman and a busy young baker"),
-    ("rival_clockmakers", "two stubborn rival clockmakers on opposite ends of the river"),
-    ("bridge_painter_and_musician", "a quiet bridge painter and a forgetful street violinist"),
-    ("ferryman_and_cartographer", "a grumpy old ferryman and a curious young mapmaker"),
-    ("kite_maker_and_watchman", "a cheerful kite-maker and a sleepy night watchman"),
-    ("librarian_and_paperboy", "a strict town librarian and a mischievous dawn paperboy"),
-    ("chef_and_potter", "a proud soup-stand owner and a shy pottery apprentice"),
-    ("childhood_friends_reunited", "two childhood friends meeting again after ten long years"),
-    ("beekeeper_and_carpenter", "a calm beekeeper and an impatient bridge carpenter"),
-    ("tailor_and_choir_director", "a perfectionist tailor and a hopelessly tone-deaf choir leader"),
-    ("chess_rivals_park", "two retired neighbors locked in a twelve-year bridge-side chess feud"),
-    ("lighthouse_keeper_and_courier", "a nearsighted lighthouse keeper and a hasty bicycle courier"),
+    ("retired_mailman_and_apprentice", "me (a young bridge-keeper) and my retired mailman neighbor"),
+    ("two_best_friends_rain", "me and my best friend who keeps forgetting umbrellas"),
+    ("grandparent_and_grandkid", "me and my stubborn grandpa who sits by the bridge railing"),
+    ("rival_musicians", "me and a street bell-ringer I argued with every morning"),
+    ("book_lender_and_runner", "me and the shy neighbor who trades secret notebooks on the bridge"),
+    ("tea_lover_and_carpenter", "me and an older carpenter who brings two teacups every dawn"),
+    ("childhood_friends_reunited", "me and my childhood friend returning to the bridge after ten years"),
+    ("florist_and_watchman", "me and a quiet neighbor who leaves one flower by the stone tower"),
+    ("key_keeper_and_curious_kid", "me and a kid neighbor obsessed with the brass key to the tower"),
+    ("gift_giver_and_grumpy_neighbor", "me and the grumpy neighbor nobody talks to in the town square"),
 ]
 
 STORY_SHAPES = [
-    "unlikely_teamwork: a rivalry turns comic and heartfelt when one sudden problem needs both skills",
-    "mystery_solved: a harmless strange habit around the bridge reveals a sweet secret nobody expected",
-    "promise_kept: a tiny forgotten promise from years ago comes true in an unexpected funny way",
-    "town_tradition: one accidental mistake goes viral across the village and starts a cozy tradition",
-    "brave_apology: a proud character finally finds a creative way to say sorry before sunrise",
-    "passing_the_torch: an older craftsperson secretly learns something new from a rookie",
+    "secret_kindness: someone's weird daily habit at the bridge turns out to be quietly protecting me",
+    "brave_apology: my stubborn pride breaks our routine until I do one quiet brave thing before sunrise",
+    "promise_kept: a tiny promise tied to a key, book, or letter finally comes true in the storm",
+    "unlikely_bond: two people who never got along discover during one rough night why they needed each other",
+    "last_chance: right before a friend leaves town, one small object brings everything full circle at dawn",
+    "misunderstood_gift: I assume a neighbor dislikes me until one snowy or foggy morning flips the truth",
 ]
 
-PREMISE_MOTIFS = [
-    "chalk messages washed away by every afternoon rain",
-    "a tiny wooden boat that floats upstream every first Sunday",
-    "a town bell that rings one minute early when someone lies",
-    "numbered umbrellas left on the bridge railing for strangers",
-    "brass tokens baked inside Friday sourdough loaves",
-    "a weathervane that points toward whoever needs tea",
-    "missing left boots turning up neatly paired beside the tower",
-    "chalk hopscotch squares that neighbors keep extending across the square",
-    "stamped postcards slipped under flower pots before dawn",
-    "a bicycle horn played at three exact notes to signal coffee is ready",
-    "a crooked streetlamp that somehow always shines on lost dogs",
-    "folded paper cranes hanging along the bridge chains every autumn",
+PROP_FOCUSES = [
+    ("letter", "rain", "a folded wax-sealed letter left on the bridge railing"),
+    ("umbrella", "rain", "one bright red umbrella shared during storms"),
+    ("key", "fog", "a heavy brass key to the stone tower balcony"),
+    ("book", "petals", "a worn red notebook traded back and forth on the park swing"),
+    ("teacup", "snow", "a steaming ceramic teacup left outside the cottage window"),
+    ("bell", "fog", "a small brass hand bell rung when someone needs help on the bridge"),
+    ("flower", "petals", "one single tulip placed on the wooden planks every morning"),
+    ("paper_boat", "clear", "a white folded paper boat launched into the blue river below"),
+    ("gift_box", "snow", "a ribbon-tied kraft gift box nobody dares to open"),
 ]
 
 CAST_PALETTES = [
     {
-        "hero": {"jacket": "#2c4c7e", "pants": "#2a2f3d", "boots": "#1f1814", "hat": "cap", "cap": "#1f375e", "hair": "#c9c4bc", "sash": "#d49b3c", "scarfTail": False, "buttons": "#e6cf7a", "skin": "#ecc8aa", "moustache": "#cfcac2", "build": "stout"},
-        "partner": {"jacket": "#d9b98b", "pants": "#4c3b30", "boots": "#2b1f18", "hat": "hair", "hair": "#4a2c1c", "sash": "#a84438", "scarfTail": True, "buttons": "#75523c", "skin": "#c99067", "build": "adult"},
+        "hero": {"jacket": "#2c4c7e", "pants": "#2a2f3d", "boots": "#1f1814", "hat": "cap", "cap": "#1f375e", "hair": "#3b2418", "sash": "#d49b3c", "scarfTail": True, "buttons": "#e6cf7a", "skin": "#ecc8aa", "build": "adult"},
+        "partner": {"jacket": "#b85c38", "pants": "#4c3b30", "boots": "#2b1f18", "hat": "hair", "hair": "#4a2c1c", "sash": "#f0dfc0", "scarfTail": True, "buttons": "#5e3622", "skin": "#c99067", "build": "adult"},
         "third": {"jacket": "#5d7a3a", "pants": "#353c30", "boots": "#2a2017", "hat": "bonnet", "dress": "#e2c896", "skin": "#f4d2b4", "build": "adult"},
     },
     {
@@ -105,94 +133,14 @@ CAST_PALETTES = [
         "third": {"jacket": "#4f6da8", "pants": "#303647", "boots": "#221a16", "hat": "cap", "cap": "#c94a38", "skin": "#f5c9a0", "build": "kid"},
     },
     {
-        "hero": {"jacket": "#b86b35", "pants": "#353b4a", "boots": "#251c16", "hat": "hair", "hair": "#3a2519", "sash": "#3b6c8c", "scarfTail": False, "buttons": "#f2e4c4", "skin": "#c99067", "build": "adult"},
-        "partner": {"jacket": "#5a4f8a", "pants": "#2d2a3d", "boots": "#1f1924", "hat": "bonnet", "dress": "#e8b468", "skin": "#f5c9a0", "build": "adult"},
+        "hero": {"jacket": "#2f5f6a", "pants": "#383430", "boots": "#221c18", "hat": "cap", "cap": "#8c3b4a", "hair": "#2f2018", "sash": "#e8b85c", "scarfTail": True, "buttons": "#efe1c2", "skin": "#f5c9a0", "build": "adult"},
+        "partner": {"jacket": "#6c4f8a", "pants": "#2d2a3d", "boots": "#1f1924", "hat": "hair", "hair": "#3a2519", "sash": "#ffd485", "scarfTail": False, "buttons": "#ffd485", "skin": "#ecd0b6", "build": "adult"},
         "third": {"jacket": "#3a6b48", "pants": "#2d362f", "boots": "#201a16", "hat": "tophat", "hair": "#d0ccc4", "skin": "#ecd0b6", "moustache": "#c8c4bc", "build": "stout"},
     },
     {
-        "hero": {"jacket": "#2f5f6a", "pants": "#383430", "boots": "#221c18", "hat": "cap", "cap": "#8c3b4a", "hair": "#2f2018", "sash": "#e8b85c", "scarfTail": True, "buttons": "#efe1c2", "skin": "#f5c9a0", "build": "adult"},
-        "partner": {"jacket": "#c75e42", "pants": "#323845", "boots": "#261b17", "hat": "hair", "hair": "#5a321d", "sash": "#e6d8b8", "scarfTail": False, "buttons": "#45231b", "skin": "#ecd0b6", "build": "stout"},
-        "third": {"jacket": "#735899", "pants": "#2f2d3b", "boots": "#221c20", "hat": "hair", "hair": "#33221a", "dress": "#d9c7a6", "skin": "#c99067", "build": "adult"},
-    },
-]
-
-# 2 completely original, non-copied fallback stories (drafted by OpenCode deepseek-v4.1-flash-free, verified by Head Chef)
-FALLBACK_STORIES = [
-    {
-        "id": "fb_whistling_postman",
-        "title": "The Whistling Postman",
-        "kicker": "BRIDGE TOWN",
-        "archetype": "retired_postman_and_baker",
-        "premise": "A retired postman leaves unsigned apology postcards on the old bridge every Tuesday, and the young baker who finds them turns one man's private regret into a town tradition of answering strangers.",
-        "use_lanterns": False,
-        "voice": "en-US-BrianNeural",
-        "voice_fallbacks": ["en-US-GuyNeural"],
-        "kokoro_fallback": "am_michael",
-        "cast": {
-            "hero": {**CAST_PALETTES[0]["hero"], "name": "Arthur"},
-            "partner": {**CAST_PALETTES[0]["partner"], "name": "Sam"},
-            "third": {**CAST_PALETTES[0]["third"], "name": "Martha"},
-        },
-        "segments": [
-            {"id": "s01", "act": 1, "light": "day", "scene": "bridge_wide", "mood": "warm", "pause_after": 0.45, "rate": "+6%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": "birds", "text": "Every Tuesday at four o'clock, the old stone bridge in Vellmar heard a whistle so cheerful that even the pigeons walked instead of flying."},
-            {"id": "s02", "act": 1, "light": "day", "scene": "hero_cu", "mood": "gentle", "pause_after": 0.5, "rate": "+4%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": None, "text": "Arthur was seventy-one, retired thirty Tuesdays ago, and still carried his postman's bag everywhere. He claimed it was for shopping. It was not."},
-            {"id": "s03", "act": 1, "light": "day", "scene": "town_window", "mood": "warm", "pause_after": 0.4, "rate": "+6%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "Across the square, Sam the baker slid rye from the oven and paused, flour to the elbows, listening for three bright notes."},
-            {"id": "s04", "act": 1, "light": "day", "scene": "duo_bridge", "mood": "warm", "pause_after": 0.55, "rate": "+5%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "By the time Sam reached the railing, the whistler was gone. A postcard lay under a smooth grey stone, damp at one corner."},
-            {"id": "s05", "act": 1, "light": "day", "scene": "partner_alone", "mood": "sad", "pause_after": 0.72, "rate": "+2%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": None, "text": "It began: Forgive me for the things I never said out loud. It was unsigned, unaddressed, and it made Sam's chest feel oddly tight."},
-            {"id": "s06", "act": 2, "light": "day", "scene": "town_window", "mood": "warm", "pause_after": 0.45, "rate": "+7%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "Sam propped it on the bakery counter between the cinnamon and the till, read it eleven times, and forgot to charge three customers."},
-            {"id": "s07", "act": 2, "light": "day", "scene": "duo_bridge", "mood": "gentle", "pause_after": 0.5, "rate": "+5%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "The next Tuesday, Sam left an answer under the same stone. A plain card: Whatever it was, I expect it was smaller than it feels."},
-            {"id": "s08", "act": 2, "light": "golden", "scene": "hero_cu", "mood": "warm", "pause_after": 0.52, "rate": "+6%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": None, "text": "The following Tuesday a reply appeared in handwriting like fence posts: Perhaps. Thank you for the rye. Sam laughed until he had to sit down."},
-            {"id": "s09", "act": 2, "light": "golden", "scene": "bridge_wide", "mood": "warm", "pause_after": 0.4, "rate": "+8%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": "birds", "text": "Word slipped through Vellmar the way word does. Soon there were three cards under the stone, then seven, then a crowd pretending to admire the river."},
-            {"id": "s10", "act": 2, "light": "golden", "scene": "duo_bridge", "mood": "warm", "pause_after": 0.48, "rate": "+6%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "Sam arrived early, pretending to sweep. He was not sweeping. He was waiting for a whistle, and he brought two coffees to be safe."},
-            {"id": "s11", "act": 3, "light": "golden", "scene": "partner_cu", "mood": "joy", "pause_after": 0.55, "rate": "+9%", "pitch": "+0Hz", "rain": False, "thunder": False, "sfx": None, "text": "On the ninth Tuesday the whistle stopped mid-note. Arthur stood there, caught, bag on his shoulder, one postcard still in hand and no story ready."},
-            {"id": "s12", "act": 3, "light": "golden", "scene": "duo_bridge", "mood": "gentle", "pause_after": 0.62, "rate": "+3%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": None, "text": "You are the one who answers them, he said, almost proud. I only ever meant to leave them. I never meant to start anything."},
-            {"id": "s13", "act": 3, "light": "golden", "scene": "duo_bridge", "mood": "warm", "pause_after": 0.5, "rate": "+6%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "Sam handed him the coffee. You started the only thing in this town nobody argues about, he said. So sit down. Explain the pigeons."},
-            {"id": "s14", "act": 3, "light": "golden", "scene": "partner_alone", "mood": "sad", "pause_after": 0.68, "rate": "+2%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": None, "text": "Arthur explained: forty years of letters, and a handful he carried in his bag instead of delivering, because the words had come too late."},
-            {"id": "s15", "act": 3, "light": "day", "scene": "town_window", "mood": "hope", "pause_after": 0.48, "rate": "+6%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "Sam did what bakers do with good dough. He gave it structure: a wooden box on the railing, a tin of cards, a pencil on a string."},
-            {"id": "s16", "act": 4, "light": "day", "scene": "bridge_wide", "mood": "warm", "pause_after": 0.45, "rate": "+7%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "The sign said, in Sam's careful capitals: UNSIGNED APOLOGIES, ANSWERED BY STRANGERS. PLEASE BE KIND, AND PLEASE USE PENCIL."},
-            {"id": "s17", "act": 4, "light": "golden", "scene": "duo_bridge", "mood": "joy", "pause_after": 0.48, "rate": "+8%", "pitch": "+0Hz", "rain": False, "thunder": False, "sfx": None, "text": "The first week the box held forty cards; the second, sixty. A man apologized to a hedge. Someone apologized to the river for a remark made in 1974."},
-            {"id": "s18", "act": 4, "light": "golden", "scene": "bridge_wide", "mood": "joy", "pause_after": 0.45, "rate": "+7%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": "birds", "text": "On Tuesdays half the town finds an excuse to cross. Nobody admits they are listening for a whistle, but the pigeons have started following."},
-            {"id": "s19", "act": 4, "light": "golden", "scene": "climax_moment", "mood": "warm", "pause_after": 0.65, "rate": "+4%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": "bell_toll", "text": "Arthur still comes at four, reads the new cards, and answers one in his fence-post hand. He signs them now. Just Arthur."},
-            {"id": "s20", "act": 4, "light": "sunrise", "scene": "sunrise_wide", "mood": "hope", "pause_after": 0.8, "rate": "+2%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": "birds", "text": "And when the wind lifts the top card, someone always catches it, reads it, and puts the kettle on. That is how Vellmar says forgiven."},
-        ],
-    },
-    {
-        "id": "fb_bell_rang_late",
-        "title": "The Bell That Rang Late",
-        "kicker": "BRIDGE TOWN",
-        "archetype": "rival_clockmakers",
-        "premise": "Two rival clockmakers argue for years about whose tower chime is faster, until a river fog traps a paper-boat contest and only both bells, rung slightly out of tune together, can guide the children home.",
-        "use_lanterns": False,
-        "voice": "en-US-BrianNeural",
-        "voice_fallbacks": ["en-US-GuyNeural"],
-        "kokoro_fallback": "am_michael",
-        "cast": {
-            "hero": {**CAST_PALETTES[1]["hero"], "name": "Tessa"},
-            "partner": {**CAST_PALETTES[1]["partner"], "name": "Ben"},
-            "third": {**CAST_PALETTES[1]["third"], "name": "Clara"},
-        },
-        "segments": [
-            {"id": "s01", "act": 1, "light": "day", "scene": "bridge_wide", "mood": "warm", "pause_after": 0.45, "rate": "+6%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": "birds", "text": "Vellmar had two clock towers, one at each end of the bridge, and two clockmakers who had not spoken politely since 2009."},
-            {"id": "s02", "act": 1, "light": "day", "scene": "hero_cu", "mood": "gentle", "pause_after": 0.48, "rate": "+4%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": None, "text": "Tessa kept the east tower. She oiled her chime weekly, timed it with a metronome, and could hear a quarter-second drift through a closed door."},
-            {"id": "s03", "act": 1, "light": "day", "scene": "partner_cu", "mood": "warm", "pause_after": 0.48, "rate": "+5%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "Ben kept the west. He set his bell by the sun, distrusted metronomes on principle, and described Tessa's chime as eager, in a manner suggesting panic."},
-            {"id": "s04", "act": 1, "light": "day", "scene": "duo_bridge", "mood": "tense", "pause_after": 0.52, "rate": "+8%", "pitch": "+0Hz", "rain": False, "thunder": False, "sfx": None, "text": "Mine strikes first, Tessa said. Mine strikes correctly, Ben said. Then both went home and adjusted their bells by a quarter-second, out of spite."},
-            {"id": "s05", "act": 1, "light": "golden", "scene": "town_window", "mood": "warm", "pause_after": 0.48, "rate": "+6%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "The town endured this. Shopkeepers set their watches by whichever tower was nearer. Everyone agreed the arguing was ridiculous, and everyone secretly took sides."},
-            {"id": "s06", "act": 2, "light": "golden", "scene": "bridge_wide", "mood": "joy", "pause_after": 0.45, "rate": "+7%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": "paper_boat", "text": "Every August, Vellmar held the paper-boat contest. Children folded boats, launched them under the bridge, and raced to the far bend to catch them."},
-            {"id": "s07", "act": 2, "light": "golden", "scene": "duo_bridge", "mood": "joy", "pause_after": 0.45, "rate": "+8%", "pitch": "+0Hz", "rain": False, "thunder": False, "sfx": "paper_boat", "text": "This year the boats were finer than ever: waxed paper, painted sails, and one small girl's three-masted ship that nobody was allowed to touch."},
-            {"id": "s08", "act": 2, "light": "day", "scene": "bridge_wide", "mood": "tense", "pause_after": 0.62, "rate": "+3%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": None, "text": "Then fog came up the river like something spilled, thick as milk, swallowing the far bank, the bend, the boats, and every child chasing them."},
-            {"id": "s09", "act": 2, "light": "storm", "scene": "bridge_wide", "mood": "tense", "pause_after": 0.66, "rate": "+4%", "pitch": "-2Hz", "rain": True, "thunder": True, "sfx": "thunder", "text": "Shouts went out and came back wrong. Somewhere in the white, a small voice called for a boat that had already slipped past the reeds."},
-            {"id": "s10", "act": 3, "light": "storm", "scene": "bridge_run", "mood": "tense", "pause_after": 0.58, "rate": "+9%", "pitch": "+0Hz", "rain": True, "thunder": False, "sfx": "heartbeat", "text": "Tessa ran to her tower. Ben ran to his. They arrived, as always, at the same moment, and glared across the fog with nothing to say."},
-            {"id": "s11", "act": 3, "light": "storm", "scene": "climax_moment", "mood": "tense", "pause_after": 0.7, "rate": "+5%", "pitch": "-2Hz", "rain": True, "thunder": False, "sfx": None, "text": "One bell was not enough. Fog bends a sound, folds it, sends it back. Tessa struck; nothing. Ben struck; nothing. The river stayed silent."},
-            {"id": "s12", "act": 3, "light": "storm", "scene": "duo_bridge", "mood": "climax", "pause_after": 0.64, "rate": "+7%", "pitch": "-1Hz", "rain": True, "thunder": False, "sfx": None, "text": "Together, Ben said, which cost him something. Yours first, mine half a beat late, so they will not cancel. Tessa stared for one second, then nodded."},
-            {"id": "s13", "act": 3, "light": "storm", "scene": "climax_moment", "mood": "climax", "pause_after": 0.76, "rate": "+6%", "pitch": "+0Hz", "rain": True, "thunder": False, "sfx": "bell_toll", "text": "The east bell rang; the west answered half a beat late. Together they made a sound neither made alone, and it rolled all the way down the fog."},
-            {"id": "s14", "act": 3, "light": "storm", "scene": "bridge_run", "mood": "hope", "pause_after": 0.62, "rate": "+8%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "In the white, a boy lifted his head. Then a girl with wet sleeves. Then a dozen children, following the crooked, wobbling rope of that double chime."},
-            {"id": "s15", "act": 4, "light": "storm", "scene": "bridge_wide", "mood": "hope", "pause_after": 0.6, "rate": "+7%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": "paper_boat", "text": "They came up the bank one by one, muddy and delighted, boats under their arms. The small girl came last, three-masted ship intact, demanding to know who won."},
-            {"id": "s16", "act": 4, "light": "golden", "scene": "duo_bridge", "mood": "warm", "pause_after": 0.62, "rate": "+4%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": None, "text": "Tessa and Ben stood at the railing, breathing hard. It was out of tune, Tessa said. Both, Ben agreed, the way other people say thank you."},
-            {"id": "s17", "act": 4, "light": "golden", "scene": "tower_balcony", "mood": "joy", "pause_after": 0.52, "rate": "+7%", "pitch": "+0Hz", "rain": False, "thunder": False, "sfx": None, "text": "Next August they timed the bells by each other on purpose: Tessa half a beat early, Ben half a beat late. The gap, they insist, is the point."},
-            {"id": "s18", "act": 4, "light": "golden", "scene": "bridge_wide", "mood": "joy", "pause_after": 0.48, "rate": "+8%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": "birds", "text": "Vellmar still cannot agree which tower is better. It has stopped mattering. People set their watches by the pair of them and are never exactly right."},
-            {"id": "s19", "act": 4, "light": "golden", "scene": "duo_bridge", "mood": "warm", "pause_after": 0.58, "rate": "+6%", "pitch": "-1Hz", "rain": False, "thunder": False, "sfx": None, "text": "They still argue. Every Tuesday, in fact, loudly, over the bridge, about oil. But they argue with the windows open now, so the town can hear the tune."},
-            {"id": "s20", "act": 4, "light": "sunrise", "scene": "sunrise_wide", "mood": "hope", "pause_after": 0.82, "rate": "+2%", "pitch": "-2Hz", "rain": False, "thunder": False, "sfx": "birds", "text": "And on foggy mornings, when the bells ring slightly wrong together, someone on the river always looks up, and knows which way is home."},
-        ],
+        "hero": {"jacket": "#a84a3b", "pants": "#2e313d", "boots": "#211917", "hat": "hair", "hair": "#3b2316", "sash": "#7fb5bd", "scarfTail": True, "buttons": "#f2e2c4", "skin": "#c99067", "build": "adult"},
+        "partner": {"jacket": "#3d6e8f", "pants": "#2f323d", "boots": "#201a16", "hat": "cap", "cap": "#e0a548", "hair": "#5a321d", "sash": "#e6d8b8", "scarfTail": False, "buttons": "#e0a548", "skin": "#f5c9a0", "build": "kid"},
+        "third": {"jacket": "#735899", "pants": "#2f2d3b", "boots": "#221c20", "hat": "bonnet", "dress": "#e8cfa4", "skin": "#f3cdb0", "build": "adult"},
     },
 ]
 
@@ -202,11 +150,8 @@ def load_history(path: Path) -> dict:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
-                data.setdefault("used_ids", [])
-                data.setdefault("used_titles", [])
-                data.setdefault("used_names", [])
-                data.setdefault("used_archetypes", [])
-                data.setdefault("runs", [])
+                for k in ("used_ids", "used_titles", "used_names", "used_archetypes", "runs"):
+                    data.setdefault(k, [])
                 return data
         except Exception as exc:
             print(f"[WARN] Could not parse history {path}: {exc}")
@@ -214,14 +159,13 @@ def load_history(path: Path) -> dict:
 
 
 def slugify(text: str) -> str:
-    s = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
-    return s[:40] or f"story_{random.randint(1000, 9999)}"
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:40] or f"story_{random.randint(1000, 9999)}"
 
 
 def discover_groq_models(api_key: str) -> list[str]:
     req = urllib.request.Request(
         "https://api.groq.com/openai/v1/models",
-        headers={"Authorization": f"Bearer {api_key}", "User-Agent": "aura-zelva-writer/1.0"},
+        headers={"Authorization": f"Bearer {api_key}", "User-Agent": "aura-zelva-writer/2.0"},
     )
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
@@ -231,7 +175,6 @@ def discover_groq_models(api_key: str) -> list[str]:
         print(f"[WARN] Groq model discovery failed: {exc}")
         return list(PREFERRED_MODELS)
     ordered = [m for m in PREFERRED_MODELS if m in avail]
-    # Only add real English chat/instruct models if preferred list missed
     skip_words = ("whisper", "guard", "tts", "playai", "embed", "safeguard", "orpheus", "canopylabs", "allam", "audio", "compound")
     for m in sorted(avail):
         if m not in ordered and not any(bad in m.lower() for bad in skip_words):
@@ -239,26 +182,25 @@ def discover_groq_models(api_key: str) -> list[str]:
     return ordered[:6] or list(PREFERRED_MODELS)
 
 
-def call_groq(api_key: str, model: str, system_prompt: str, user_prompt: str, use_json_mode: bool = True) -> str:
+def call_groq(api_key: str, model: str, system_prompt: str, user_prompt: str, json_mode: bool = False, temp: float = 0.88, max_tokens: int = 5000) -> str:
     payload = {
         "model": model,
-        "temperature": 0.9,
-        "max_tokens": 6000,
+        "temperature": temp,
+        "max_tokens": max_tokens,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
     }
-    if use_json_mode:
+    if json_mode:
         payload["response_format"] = {"type": "json_object"}
-    body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         "https://api.groq.com/openai/v1/chat/completions",
-        data=body,
+        data=json.dumps(payload).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
-            "User-Agent": "aura-zelva-writer/1.0",
+            "User-Agent": "aura-zelva-writer/2.0",
         },
         method="POST",
     )
@@ -266,9 +208,8 @@ def call_groq(api_key: str, model: str, system_prompt: str, user_prompt: str, us
         with urllib.request.urlopen(req, timeout=75) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        if use_json_mode and exc.code == 400:
-            print(f"[WARN] {model} rejected response_format=json_object; retrying plain")
-            return call_groq(api_key, model, system_prompt, user_prompt, use_json_mode=False)
+        if json_mode and exc.code == 400:
+            return call_groq(api_key, model, system_prompt, user_prompt, json_mode=False, temp=temp, max_tokens=max_tokens)
         raise
     return data["choices"][0]["message"]["content"]
 
@@ -278,8 +219,7 @@ def extract_json_object(raw: str) -> dict:
     if s.startswith("```"):
         s = re.sub(r"^```[a-zA-Z]*\s*", "", s)
         s = re.sub(r"\s*```$", "", s)
-    i0 = s.find("{")
-    i1 = s.rfind("}")
+    i0, i1 = s.find("{"), s.rfind("}")
     if i0 < 0 or i1 <= i0:
         raise ValueError("No JSON object found in model output")
     return json.loads(s[i0 : i1 + 1])
@@ -310,235 +250,360 @@ def sanitize_cast(raw_cast: dict | None, fallback_palette: dict) -> dict:
     return out
 
 
-def validate_and_normalize(story: dict, history: dict, archetype_key: str, palette: dict) -> tuple[dict | None, str]:
-    if not isinstance(story, dict):
-        return None, "Story is not a JSON object"
-    title = str(story.get("title", "")).strip()
-    if len(title) < 4 or len(title) > 55:
-        return None, f"Bad title length: {title!r}"
-    used_titles = {t.strip().lower() for t in history.get("used_titles", [])}
-    if title.lower() in used_titles:
-        return None, f"Duplicate title: {title!r}"
-
-    segs_raw = story.get("segments")
-    if not isinstance(segs_raw, list) or not (17 <= len(segs_raw) <= 28):
-        return None, f"Expected 17-28 segments, got {len(segs_raw) if isinstance(segs_raw, list) else type(segs_raw)}"
-
-    full_text_parts = [title, str(story.get("premise", ""))]
-    segs = []
-    for idx, seg in enumerate(segs_raw):
-        if not isinstance(seg, dict):
-            return None, f"Segment {idx} not an object"
-        txt = str(seg.get("text", "")).strip()
-        if len(txt.split()) < 6:
-            return None, f"Segment {idx} too short: {txt!r}"
-        full_text_parts.append(txt)
-        light = seg.get("light", "day")
-        if light not in VALID_LIGHTS:
-            light = "day"
-        scene = seg.get("scene", "bridge_wide")
-        if scene not in VALID_SCENES:
-            scene = "duo_bridge" if idx % 2 else "bridge_wide"
-        mood = seg.get("mood", "warm")
-        if mood not in VALID_MOODS:
-            mood = "warm"
-        sx = seg.get("sfx")
-        if sx in ("null", "none", ""):
-            sx = None
-        if sx not in VALID_SFX:
-            sx = None
-        rate = str(seg.get("rate", "+6%"))
-        if not re.fullmatch(r"[+-]\d{1,2}%", rate):
-            rate = "+6%"
-        pitch = str(seg.get("pitch", "-1Hz"))
-        if not re.fullmatch(r"[+-]\dHz", pitch):
-            pitch = "-1Hz"
-        pause = float(seg.get("pause_after", 0.48))
-        pause = max(0.28, min(0.85, pause))
-        segs.append({
-            "id": f"s{idx + 1:02d}",
-            "act": max(1, min(6, int(seg.get("act", 1 + idx // 5)))),
-            "light": light,
-            "scene": scene,
-            "mood": mood,
-            "pause_after": round(pause, 2),
-            "rate": rate,
-            "pitch": pitch,
-            "rain": bool(seg.get("rain", False)) and light == "storm",
-            "thunder": bool(seg.get("thunder", False)) and light == "storm",
-            "sfx": sx,
-            "text": txt,
-        })
-
-    # Ensure last segment ends on a warm sunrise wide shot
-    segs[-1]["light"] = "sunrise"
-    segs[-1]["scene"] = "sunrise_wide"
-    segs[-1]["sfx"] = "birds"
-    segs[-1]["rain"] = False
-    segs[-1]["thunder"] = False
-
-    # Check word count sweet spot (target ~2m20s - 2m45s, safely under YouTube 180s cap)
-    wc = sum(len(s["text"].split()) for s in segs)
-    if wc < 390 or wc > 515:
-        return None, f"Word count {wc} outside 390-515 range (need ~2.5 min movie)"
-
-    # Reject dangling cut-off sentences
-    bad_end = re.compile(r"\b(across|and|but|or|the|a|an|of|to|with|into|from|for|that|which|because)\.$", re.I)
-    for i, s in enumerate(segs):
-        if bad_end.search(s["text"].strip()):
-            return None, f"Segment {i + 1} ends awkwardly: {s['text'][-35:]!r}"
-
-    # Require first-person conversational "I" storytelling (unless explicitly bypassed for fallback check)
-    full_narration = " ".join(s["text"] for s in segs)
-    if not story.get("_skip_fp_check"):
-        fp_hits = len(re.findall(r"\b(i|i'm|i've|i'd|i'll|my|me|mine)\b", full_narration, re.I))
-        open_fp = len(re.findall(r"\b(i|i'm|i've|my|me)\b", " ".join(s["text"] for s in segs[:3]), re.I))
-        if fp_hits < 12 or open_fp < 1:
-            return None, f"Story must be told in warm first-person 'I' voice (found {fp_hits} total, {open_fp} in opening)"
-        stiff_words = ("gilds", "sighs softly", "mutters about", "glints like", "whispers that", "market square")
-        low_n = full_narration.lower()
-        for sw in stiff_words:
-            if sw in low_n:
-                return None, f"Too fairy-tale/bookish phrasing ({sw!r}) — write natural spoken English"
-
-    # Expressive mood-matched pacing & pauses (fix flat identical rate/pitch/pause!)
-    rates = {s["rate"] for s in segs}
-    pauses = {s["pause_after"] for s in segs}
-    if len(rates) <= 2 or len(pauses) <= 2:
-        mood_pace = {
-            "sad": ("+2%", "-2Hz", 0.62),
-            "gentle": ("+4%", "-1Hz", 0.48),
-            "warm": ("+6%", "-1Hz", 0.42),
-            "joy": ("+9%", "+1Hz", 0.38),
-            "tense": ("+8%", "-1Hz", 0.44),
-            "climax": ("+1%", "-2Hz", 0.80),
-            "hope": ("+5%", "-1Hz", 0.56),
-        }
-        for s in segs:
-            if s["scene"] == "bridge_run":
-                s["rate"], s["pitch"], s["pause_after"] = "+12%", "-1Hz", 0.32
-            elif s["scene"] == "climax_moment":
-                s["rate"], s["pitch"], s["pause_after"] = "+1%", "-2Hz", 0.82
-            else:
-                rt, pt, pa = mood_pace.get(s["mood"], ("+6%", "-1Hz", 0.44))
-                s["rate"], s["pitch"], s["pause_after"] = rt, pt, pa
-        segs[-1]["rate"], segs[-1]["pitch"], segs[-1]["pause_after"] = "+3%", "-1Hz", 0.78
-
-    # Optional actor assignment for balcony/window shots
-    for i, s in enumerate(segs):
-        raw_actor = segs_raw[i].get("actor") if i < len(segs_raw) and isinstance(segs_raw[i], dict) else None
-        if raw_actor in ("hero", "partner", "third"):
-            s["actor"] = raw_actor
-
-    # Anti-copy filter
-    joined = " ".join(full_text_parts).lower()
-    for phrase in BANNED_PHRASES:
-        if re.search(rf"\b{re.escape(phrase)}\b", joined):
-            return None, f"Anti-copy filter hit banned phrase: {phrase!r}"
-
-    # Check character names against history
-    cast = sanitize_cast(story.get("cast"), palette)
-    used_names = {n.strip().lower() for n in history.get("used_names", [])}
-    for role in ("hero", "partner"):
-        nm = str(cast[role].get("name", "")).strip()
-        if nm and nm.lower() in used_names:
-            return None, f"Character name {nm!r} already used in a previous story"
-
-    lights_used = {s["light"] for s in segs}
-    if len(lights_used) < 3:
-        return None, "Story needs at least 3 lighting moods (e.g. day, golden, storm/sunrise) for visual arc"
-
-    kicker = str(story.get("kicker", "IN THIS TOWN")).strip().upper()[:22] or "IN THIS TOWN"
-    sid = f"{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d')}_{slugify(title)}"
-    return {
-        "id": sid,
-        "title": title,
-        "kicker": kicker,
-        "archetype": archetype_key,
-        "premise": str(story.get("premise", "")).strip(),
-        "use_lanterns": bool(story.get("use_lanterns", False)),
-        "voice": "en-US-BrianNeural",
-        "voice_fallbacks": ["en-US-GuyNeural"],
-        "kokoro_fallback": "am_michael",
-        "cast": cast,
-        "segments": segs,
-    }, ""
-
-
-def build_prompts(history: dict, archetype_key: str, archetype_desc: str, shape_desc: str, motif: str, seed_hint: str) -> tuple[str, str]:
+# ---------------- STEP 1: PLAIN-PROSE FIRST-PERSON "I" STORY ----------------
+def prose_prompts(history: dict, arch_desc: str, shape_desc: str, prop_key: str, pref_weather: str, prop_desc: str, seed_hint: str) -> tuple[str, str]:
     banned_titles = history.get("used_titles", [])[-25:]
     banned_names = history.get("used_names", [])[-40:]
     system = (
-        "You are a viral animated YouTube Shorts storyteller writing ONE 100% original, deeply emotional, first-person "
-        "mini-movie (~2m30s, 430-490 words total) set in a painted European river-bridge town. "
-        "Output ONLY valid JSON matching the requested schema, with zero markdown fences or commentary.\n"
-        "VOICE & STYLE (THIS IS CRITICAL):\n"
-        "- ALWAYS first-person ('I', 'my', 'me'). Sound like a real teenager or young adult talking straight to a friend "
-        "about something unforgettable that happened to them — NOT a distant fairy-tale narrator.\n"
-        "- Short, punchy, breathable spoken sentences (5-13 words each!). Contractions welcome (didn't, couldn't, I'm, it's).\n"
-        "- Simple everyday American English. NO poetic/bookish words like 'gilds', 'sighs softly', 'mutters', 'glints', 'market square'.\n"
-        "- Use rhythm: short beat, short beat, punch. Leave emotional room.\n"
-        "- End the final line talking straight to the other character ('you').\n"
-        "ORIGINALITY RULES (STRICT):\n"
-        "- NEVER copy sibling-sacrifice plots, glass-lantern life timers, hospital stories, or lines/beats like "
-        "'I'm [Name]. Fourteen.', 'hair she won't let Mom brush', 'dumbest math', 'whole Saturday', 'pinky promise', "
-        "'too much sugar', 'she thinks we didn't notice', 'stopped walking her home', 'climbing alone so she won't see', "
-        "or 'Loud. Obnoxious. Perfect.'.\n"
-        "- Never reuse any previously used character names or titles."
+        "You are an unforgettable short-film storyteller. Write ONE 100% original, deeply emotional "
+        "first-person spoken story (~435-485 words total) like a real person talking straight to a close friend.\n"
+        "OUTPUT FORMAT (NO JSON, NO MARKDOWN HEADERS, NO BULLETS):\n"
+        "Line 1: TITLE: <Short 3-5 word title>\n"
+        "Line 2: PREMISE: <One crisp sentence summary>\n"
+        "Line 3: CAST: <HeroName> | <PartnerName> | <ThirdName>\n"
+        "Then blank line, then EXACTLY 22 numbered spoken beats (one per line):\n"
+        "1. <17-24 words of crisp spoken narration>\n"
+        "2. ...\n"
+        "...\n"
+        "22. <final warm line talking straight to 'you'>\n\n"
+        "STYLE (CRITICAL):\n"
+        "- ALWAYS first-person ('I', 'my', 'me'). Short, punchy spoken sentences (5-12 words each). Contractions welcome.\n"
+        "- Simple real American English. NO poetic fluff ('gilds', 'sighs softly', 'mutters', 'glints', 'market square').\n"
+        "- Sound like a friend confessing something real with pauses and heart.\n"
+        "ONLY USE PLACES & OBJECTS OUR 3D TOWN CAN FILM:\n"
+        "- Places: the chain bridge, the wooden planks, the blue river below, the stone tower archway, "
+        "the high stone tower balcony, the cottage window, the cobblestone town square, the park swing.\n"
+        "- Weather: clear, rain storm, river fog, falling snow, drifting flower petals.\n"
+        "- Props: " + prop_desc + " (and optionally: letter, umbrella, flower, teacup, bell, key, book, paper boat, gift box).\n"
+        "- FORBIDDEN (do NOT mention these!): hospital, doctor, kitchen, oven, stove, flour, dough, bedroom, "
+        "classroom, car, truck, bus, train, plane, pirate ship, ocean, phone, laptop, office, mall, lanterns, timers.\n"
+        "- ZERO copying of earlier stories: no 14yo/7yo siblings, no 'dumbest math', no 'whole Saturday', no 'pinky promise', "
+        "no 'too much sugar', no 'Loud. Obnoxious. Perfect.', no 'she thinks we didn't notice'."
     )
-    hint_line = f"\nOptional user creative hint: {seed_hint}\n" if seed_hint else ""
-    user = f"""Write a BRAND-NEW first-person emotional mini-movie with this fresh setup:
-- Characters ('I' = hero, other lead = partner, plus one small town third character): {archetype_desc}
+    hint = f"\nExtra hint: {seed_hint}\n" if seed_hint else ""
+    user = f"""Write a completely fresh 22-beat first-person story:
+- Who is in it: {arch_desc} (plus one friendly neighbor or kid by the cottage window)
 - Story shape: {shape_desc}
-- Everyday town motif to weave into the world rule: {motif}{hint_line}
-- Already used titles (DO NOT repeat or imitate): {banned_titles}
-- Already used character names (DO NOT use): {banned_names}
+- Main visual object: {prop_key} ({prop_desc})
+- Signature weather to use in Act 5 (or softly through the story): {pref_weather}{hint}
+- Banned old titles: {banned_titles}
+- Banned old names: {banned_names}
 
-Follow this emotional 6-act pacing (21 to 24 segments, 430 to 490 words total -> ~2m30s spoken):
-- Act 1 (4 segs, day): Instant curiosity hook about a strange rule in this town + the quiet cost nobody talks about.
-- Act 2 (4 segs, day): Introduce myself ('I') and the partner with one funny/real specific habit each, plus a quiet moment involving the third character (town_window).
-- Act 3 (3 segs, day -> golden): I make a stubborn or clumsy mistake trying to fix things myself, and we see how much it hurt my partner (partner_alone, mood='sad').
-- Act 4 (3 segs, golden): One warm, funny afternoon together that makes you smile (swing_park or duo_bridge, mood='joy').
-- Act 5 (3 segs, storm, rain=true, first seg thunder=true & sfx='thunder'): A tense rainy night rush (bridge_run, sfx='heartbeat') where the rule/problem comes crashing down.
-- Act 6 (5 segs, storm -> sunrise): One quiet brave choice (climax_moment, mood='climax', pause_after=0.82), a brief quiet aftermath (tower_balcony with actor='hero' — or 'partner'/'third' if that person is on the tower!), and a warm sunrise payoff talking straight to 'you' (last seg MUST be sunrise_wide, sfx='birds').
+Act rhythm across the 22 beats:
+- Beats 1-4 (day): Strong curiosity hook about the strange habit or rule on this bridge + what nobody admits it costs.
+- Beats 5-8 (day): Introduce me ('I'), my partner (one real funny quirk), and the third person by the cottage window.
+- Beats 9-11 (day -> golden): My stubborn/clumsy mistake that pushes my partner away (sitting alone on the deck, hurt).
+- Beats 12-14 (golden): One warm, funny memory together (park swing, chalk stars, or laughing on the bridge with {prop_key}).
+- Beats 15-17 ({pref_weather} / night storm rush): The moment it all nearly falls apart. I run across the bridge.
+- Beats 18-22 (climax -> sunrise): One quiet brave choice using {prop_key}, a quiet beat on the tower balcony, and a warm sunrise ending speaking straight to 'you'.
 
-Allowed visual tags ONLY:
-- light: day | golden | storm | sunrise
-- scene: bridge_wide | duo_bridge | hero_cu | partner_cu | town_window | partner_alone | swing_park | bridge_run | climax_moment | tower_balcony | sunrise_wide
+Remember: 435-485 words total across 22 numbered beats. Plain text only!"""
+    return system, user
+
+
+def parse_prose(raw: str) -> tuple[dict | None, str]:
+    text = raw.strip()
+    tm = re.search(r"^TITLE:\s*(.+)$", text, re.M | re.I)
+    pm = re.search(r"^PREMISE:\s*(.+)$", text, re.M | re.I)
+    cm = re.search(r"^CAST:\s*(.+)$", text, re.M | re.I)
+    if not tm:
+        return None, "Missing TITLE: line"
+    title = tm.group(1).strip().strip('"').strip("'")
+    premise = pm.group(1).strip() if pm else ""
+    names = [n.strip() for n in (cm.group(1).split("|") if cm else []) if n.strip()]
+    if len(names) < 3:
+        return None, f"CAST line needs 3 names separated by | (got {names})"
+
+    beats = []
+    for line in text.splitlines():
+        m = re.match(r"^\s*(\d{1,2})[.)]\s+(.+?)\s*$", line)
+        if m:
+            beat = m.group(2).strip().strip('"')
+            if len(beat.split()) >= 5:
+                beats.append(beat)
+    if not (18 <= len(beats) <= 25):
+        return None, f"Expected 18-25 numbered beats, got {len(beats)}"
+
+    return {"title": title, "premise": premise, "names": names[:3], "beats": beats}, ""
+
+
+def validate_prose(prose: dict, history: dict) -> tuple[bool, str]:
+    title = prose["title"]
+    if len(title) < 4 or len(title) > 55:
+        return False, f"Bad title length: {title!r}"
+    if title.lower() in {t.strip().lower() for t in history.get("used_titles", [])}:
+        return False, f"Duplicate title: {title!r}"
+    used_names = {n.strip().lower() for n in history.get("used_names", [])}
+    for nm in prose["names"][:2]:
+        if nm.lower() in used_names:
+            return False, f"Character name {nm!r} already used"
+    beats = prose["beats"]
+    wc = sum(len(b.split()) for b in beats)
+    if wc < 370 or wc > 515:
+        return False, f"Word count {wc} outside 370-515 range"
+
+    bad_end = re.compile(r"\b(across|and|but|or|the|a|an|of|to|with|into|from|for|that|which|because)\.$", re.I)
+    for i, b in enumerate(beats):
+        if bad_end.search(b.strip()):
+            return False, f"Beat {i + 1} ends awkwardly: {b[-35:]!r}"
+
+    joined = " ".join([title, prose["premise"]] + beats)
+    low = joined.lower()
+    fp_hits = len(re.findall(r"\b(i|i'm|i've|i'd|i'll|my|me|mine)\b", " ".join(beats), re.I))
+    open_fp = len(re.findall(r"\b(i|i'm|i've|my|me)\b", " ".join(beats[:3]), re.I))
+    if fp_hits < 12 or open_fp < 1:
+        return False, f"Not first-person enough (hits={fp_hits}, opening={open_fp})"
+    for ph in BANNED_PHRASES:
+        if re.search(rf"\b{re.escape(ph)}\b", low):
+            return False, f"Banned copy phrase hit: {ph!r}"
+    for uw in UNFILMABLE_WORDS:
+        if re.search(rf"\b{re.escape(uw)}\b", low):
+            return False, f"Unfilmable word outside our 3D town: {uw!r}"
+    for sw in STIFF_PHRASES:
+        if sw in low:
+            return False, f"Bookish/fairy-tale phrase hit: {sw!r}"
+    return True, ""
+
+
+# ---------------- STEP 2: LINE-BY-LINE VISUAL SHOT DIRECTOR ----------------
+def director_prompts(prose: dict, prop_key: str, pref_weather: str) -> tuple[str, str]:
+    numbered = "\n".join(f"{i + 1}. {b}" for i, b in enumerate(prose["beats"]))
+    system = (
+        "You are a film shot director. Return ONLY a valid JSON object matching the exact schema, "
+        "with one shot entry for EVERY numbered beat so EVERY visual matches the exact spoken words."
+    )
+    user = f"""Direct these {len(prose['beats'])} spoken beats for '{prose['title']}'.
+Cast: hero={prose['names'][0]} ('I'), partner={prose['names'][1]}, third={prose['names'][2]}.
+Main prop={prop_key}. Signature weather={pref_weather}.
+
+Beats:
+{numbered}
+
+Allowed values ONLY:
+- light: day | golden | storm | sunrise (progress smoothly: day -> golden -> storm/night -> sunrise; LAST beat MUST be sunrise)
+- weather: clear | rain | fog | snow | petals (match rain/fog/snow/petals if mentioned!)
+- scene:
+  - bridge_wide (wide establishing shot of bridge & town)
+  - duo_bridge (both hero & partner talking on deck)
+  - hero_cu (close-up on hero 'I')
+  - partner_cu (close-up on partner)
+  - town_window (character by warm cottage window — set actor='third' unless hero/partner is there!)
+  - partner_alone (partner sitting sadly/quietly on the wooden deck)
+  - swing_park (hero pushing partner on the park swing with chalk stars!)
+  - bridge_run (fast shaky running shot across the bridge)
+  - climax_moment (intimate center-bridge emotional climax)
+  - tower_balcony (one character standing atop the stone tower balcony — set actor='hero'|'partner'|'third')
+  - river_view (camera looking over the railing down at the blue river & floating paper boats)
+  - town_square (wide view of cobblestone square, painted houses & townsfolk)
+  - sunrise_wide (golden sunrise finale framed through the stone archway)
+- who: duo | hero | partner | third | crowd
+- actor: hero | partner | third (used by town_window and tower_balcony)
+- hero_prop / partner_prop: null | letter | umbrella | flower | teacup | bell | key | book | paper_boat | gift_box
+- hero_expr / partner_expr / third_expr: neutral | stern | angry | smirk | grin | laugh | whistle | nervous | shock | relief | smile | smile_closed | sad | cry | soft_smile
 - mood: warm | gentle | sad | joy | tense | climax | hope
-- sfx: null | bell_toll | paper_boat | swing | heartbeat | birds | thunder | lantern_chime | shatter
-  (Keep use_lanterns=false and never use sfx='shatter' unless the plot literally centers on glass lanterns!)
-- actor (optional on tower_balcony): hero | partner | third (who is actually standing on the tower in that line).
-- Vary rate/pitch/pause_after by emotion! Sad: '+2%', '-2Hz', 0.62. Normal: '+6%', '-1Hz', 0.42. Joy: '+9%', '+1Hz', 0.38. Rush: '+12%', '-1Hz', 0.32. Climax: '+1%', '-2Hz', 0.82.
-- Do NOT put raw double-quote marks inside text strings. Make sure EVERY sentence ends completely with a real final word.
+- sfx: null | bell_toll | paper_boat | swing | heartbeat | birds | thunder
 
-Return ONLY this JSON object:
+Return ONLY:
 {{
-  "title": "Short Memorable Title",
-  "kicker": "IN THIS TOWN",
-  "premise": "One-sentence summary of the original twist/plot.",
-  "use_lanterns": false,
-  "cast": {{
-    "hero": {{"name": "FreshName1", "jacket": "#2c4c7e", "hat": "cap", "build": "adult"}},
-    "partner": {{"name": "FreshName2", "jacket": "#b86b35", "hat": "hair", "build": "adult"}},
-    "third": {{"name": "FreshName3", "jacket": "#5d7a3a", "hat": "bonnet", "build": "adult"}}
-  }},
-  "segments": [
-    {{"act": 1, "light": "day", "scene": "bridge_wide", "mood": "warm", "pause_after": 0.45, "rate": "+6%", "pitch": "-1Hz", "rain": false, "thunder": false, "sfx": null, "text": "..."}}
+  "shots": [
+    {{"i": 1, "act": 1, "light": "day", "weather": "clear", "scene": "bridge_wide", "who": "duo", "actor": "hero", "hero_prop": null, "partner_prop": null, "hero_expr": "soft_smile", "partner_expr": "smile", "third_expr": "soft_smile", "mood": "warm", "sfx": null}}
   ]
 }}"""
     return system, user
 
 
+# Keyword-to-visual consistency guard so narration & screen ALWAYS agree!
+PROP_KEYWORDS = [
+    ("umbrella", r"\bumbrellas?\b"),
+    ("letter", r"\b(letter|postcard|envelope|note)\b"),
+    ("flower", r"\b(flower|tulip|rose|daisy|blossom)\b"),
+    ("teacup", r"\b(teacup|cup|tea|coffee|cocoa|mug)\b"),
+    ("bell", r"\b(bell|chime)\b"),
+    ("key", r"\bkeys?\b"),
+    ("book", r"\b(book|notebook|journal|diary)\b"),
+    ("paper_boat", r"\bpaper boats?\b|\bboats?\b"),
+    ("gift_box", r"\b(gift|parcel|box|package)\b"),
+]
+
+
+def apply_visual_consistency(segs: list[dict], prose: dict, pref_weather: str):
+    n = len(segs)
+    names_low = [nm.lower() for nm in prose["names"]]
+    for i, s in enumerate(segs):
+        txt = s["text"].lower()
+        # 1. Props mentioned in this exact line MUST appear in hand!
+        for prop_name, pat in PROP_KEYWORDS:
+            if re.search(pat, txt):
+                if not s.get("hero_prop") and not s.get("partner_prop"):
+                    if names_low[1] in txt and names_low[0] not in txt:
+                        s["partner_prop"] = prop_name
+                    else:
+                        s["hero_prop"] = prop_name
+                if prop_name == "bell" and not s.get("sfx"):
+                    s["sfx"] = "bell_toll"
+                if prop_name == "paper_boat" and not s.get("sfx"):
+                    s["sfx"] = "paper_boat"
+                break
+
+        # 2. Weather mentioned in this exact line MUST appear visually!
+        if re.search(r"\b(rain|raining|downpour|storm|thunder|drenched|soaked)\b", txt):
+            s["weather"] = "rain"
+            s["rain"] = True
+            if re.search(r"\bthunder|lightning\b", txt):
+                s["thunder"] = True
+                s["sfx"] = "thunder"
+        elif re.search(r"\b(fog|foggy|mist|misty)\b", txt):
+            s["weather"] = "fog"
+            s["rain"] = False
+        elif re.search(r"\b(snow|snowing|snowflake|frost)\b", txt):
+            s["weather"] = "snow"
+            s["rain"] = False
+        elif re.search(r"\b(petal|petals|spring)\b", txt):
+            s["weather"] = "petals"
+            s["rain"] = False
+
+        # 3. Places mentioned in this exact line MUST show that place!
+        if re.search(r"\bswing\b", txt):
+            s["scene"] = "swing_park"
+            s["sfx"] = "swing"
+        elif re.search(r"\bwindow\b", txt) and i < n - 1:
+            s["scene"] = "town_window"
+            if names_low[0] in txt and names_low[2] not in txt:
+                s["actor"] = "hero"
+            elif names_low[1] in txt and names_low[2] not in txt:
+                s["actor"] = "partner"
+            else:
+                s["actor"] = "third"
+        elif re.search(r"\b(balcony|tower top|ledge)\b", txt) and i < n - 1:
+            s["scene"] = "tower_balcony"
+            if names_low[2] in txt:
+                s["actor"] = "third"
+            elif names_low[1] in txt and names_low[0] not in txt:
+                s["actor"] = "partner"
+            else:
+                s["actor"] = "hero"
+        elif re.search(r"\b(paper boats?|water below|blue river|stream)\b", txt) and s["scene"] in ("bridge_wide", "duo_bridge") and i not in (0, n - 1):
+            s["scene"] = "river_view"
+
+        # 4. Expressive pacing & pauses driven by real emotional beat
+        if s["scene"] == "bridge_run":
+            s["rate"], s["pitch"], s["pause_after"] = "+12%", "-1Hz", 0.32
+            if not s.get("sfx"):
+                s["sfx"] = "heartbeat"
+        elif s["scene"] == "climax_moment":
+            s["rate"], s["pitch"], s["pause_after"] = "+1%", "-2Hz", 0.82
+        elif s["mood"] == "sad":
+            s["rate"], s["pitch"], s["pause_after"] = "+2%", "-2Hz", 0.62
+            if s["partner_expr"] in ("laugh", "grin", "smile"):
+                s["partner_expr"] = "cry" if s["scene"] == "partner_alone" else "sad"
+            if s["hero_expr"] in ("laugh", "grin", "smile"):
+                s["hero_expr"] = "sad"
+        elif s["mood"] == "tense":
+            s["rate"], s["pitch"], s["pause_after"] = "+8%", "-1Hz", 0.44
+            if s["hero_expr"] in ("laugh", "grin"):
+                s["hero_expr"] = "nervous"
+            if s["partner_expr"] in ("laugh", "grin"):
+                s["partner_expr"] = "nervous"
+        elif s["mood"] == "joy":
+            s["rate"], s["pitch"], s["pause_after"] = "+9%", "+1Hz", 0.38
+        elif s["mood"] == "hope":
+            s["rate"], s["pitch"], s["pause_after"] = "+5%", "-1Hz", 0.56
+        elif s["mood"] == "gentle":
+            s["rate"], s["pitch"], s["pause_after"] = "+4%", "-1Hz", 0.48
+        else:
+            s["rate"], s["pitch"], s["pause_after"] = "+6%", "-1Hz", 0.42
+
+        # Never show rain/thunder on clear/sunrise
+        if s["light"] == "sunrise":
+            s["rain"] = False
+            s["thunder"] = False
+            if s["weather"] == "rain":
+                s["weather"] = "clear"
+
+    # First & last beats locked cleanly
+    segs[0]["light"] = segs[0]["light"] if segs[0]["light"] in ("day", "golden") else "day"
+    segs[-1]["light"] = "sunrise"
+    segs[-1]["scene"] = "sunrise_wide"
+    segs[-1]["mood"] = "hope"
+    segs[-1]["rain"] = False
+    segs[-1]["thunder"] = False
+    segs[-1]["sfx"] = "birds"
+    segs[-1]["rate"], segs[-1]["pitch"], segs[-1]["pause_after"] = "+3%", "-1Hz", 0.80
+
+
+def assemble_story(prose: dict, shots_obj: dict, arch_key: str, palette: dict, prop_key: str, pref_weather: str) -> dict:
+    raw_shots = shots_obj.get("shots", []) if isinstance(shots_obj, dict) else []
+    segs = []
+    n = len(prose["beats"])
+    for idx, beat in enumerate(prose["beats"]):
+        rs = raw_shots[idx] if idx < len(raw_shots) and isinstance(raw_shots[idx], dict) else {}
+        act = max(1, min(6, int(rs.get("act", 1 + idx * 6 // n))))
+        def_light = "day" if act <= 2 else "golden" if act <= 4 else "storm" if act == 5 else "sunrise"
+        light = rs.get("light") if rs.get("light") in VALID_LIGHTS else def_light
+        weather = rs.get("weather") if rs.get("weather") in VALID_WEATHERS else (pref_weather if light == "storm" else "clear")
+        scene = rs.get("scene") if rs.get("scene") in VALID_SCENES else ("bridge_wide" if idx in (0, n - 1) else "duo_bridge")
+        who = rs.get("who") if rs.get("who") in VALID_WHO else ("hero" if scene == "hero_cu" else "partner" if scene in ("partner_cu", "partner_alone") else "duo")
+        actor = rs.get("actor") if rs.get("actor") in VALID_ACTORS else ("third" if scene == "town_window" else "hero")
+        hp = rs.get("hero_prop") if rs.get("hero_prop") in VALID_PROPS else None
+        pp = rs.get("partner_prop") if rs.get("partner_prop") in VALID_PROPS else None
+        he = rs.get("hero_expr") if rs.get("hero_expr") in VALID_EXPRS else "soft_smile"
+        pe = rs.get("partner_expr") if rs.get("partner_expr") in VALID_EXPRS else "smile"
+        te = rs.get("third_expr") if rs.get("third_expr") in VALID_EXPRS else "soft_smile"
+        mood = rs.get("mood") if rs.get("mood") in VALID_MOODS else ("tense" if light == "storm" else "hope" if light == "sunrise" else "warm")
+        sfx = rs.get("sfx") if rs.get("sfx") in VALID_SFX else None
+        segs.append({
+            "id": f"s{idx + 1:02d}",
+            "act": act,
+            "light": light,
+            "weather": weather,
+            "scene": scene,
+            "who": who,
+            "actor": actor,
+            "hero_prop": hp,
+            "partner_prop": pp,
+            "hero_expr": he,
+            "partner_expr": pe,
+            "third_expr": te,
+            "mood": mood,
+            "pause_after": 0.45,
+            "rate": "+6%",
+            "pitch": "-1Hz",
+            "rain": weather == "rain",
+            "thunder": False,
+            "sfx": sfx,
+            "text": beat,
+        })
+
+    apply_visual_consistency(segs, prose, pref_weather)
+    cast = sanitize_cast({
+        "hero": {"name": prose["names"][0]},
+        "partner": {"name": prose["names"][1]},
+        "third": {"name": prose["names"][2]},
+    }, palette)
+    sid = f"{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d')}_{slugify(prose['title'])}"
+    return {
+        "id": sid,
+        "title": prose["title"],
+        "kicker": "IN THIS TOWN",
+        "archetype": arch_key,
+        "prop_focus": prop_key,
+        "premise": prose["premise"],
+        "use_lanterns": False,
+        "voice": "en-US-BrianNeural",
+        "voice_fallbacks": ["en-US-GuyNeural"],
+        "kokoro_fallback": "am_michael",
+        "cast": cast,
+        "segments": segs,
+    }
+
+
 def record_history(history_path: Path, story: dict, source: str):
     history = load_history(history_path)
-    sid = story["id"]
+    sid, title, arch = story["id"], story["title"], story.get("archetype")
     if sid not in history["used_ids"]:
         history["used_ids"].append(sid)
-    title = story["title"]
     if title not in history["used_titles"]:
         history["used_titles"].append(title)
-    arch = story.get("archetype")
     if arch and arch not in history["used_archetypes"]:
         history["used_archetypes"].append(arch)
     for role in ("hero", "partner"):
@@ -550,6 +615,7 @@ def record_history(history_path: Path, story: dict, source: str):
         "id": sid,
         "title": title,
         "archetype": arch,
+        "prop_focus": story.get("prop_focus"),
         "premise": story.get("premise", ""),
         "source": source,
     })
@@ -564,87 +630,125 @@ def main():
     ap.add_argument("--out", help="Write generated story JSON here")
     ap.add_argument("--source-out", help="Optional path to write story source string")
     ap.add_argument("--seed-hint", default="")
-    ap.add_argument("--record-from", help="Update history JSON from an already-rendered story JSON")
+    ap.add_argument("--record-from", help="Record an already-rendered story JSON")
     ap.add_argument("--record-source", default="groq")
-    ap.add_argument("--self-test", action="store_true", help="Validate built-in fallback stories offline")
+    ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
 
     history_path = Path(args.history)
     if args.record_from:
-        st = json.loads(Path(args.record_from).read_text(encoding="utf-8"))
-        record_history(history_path, st, args.record_source)
+        record_history(history_path, json.loads(Path(args.record_from).read_text(encoding="utf-8")), args.record_source)
         return
 
-    history = load_history(history_path)
     if args.self_test:
-        for fb in FALLBACK_STORIES:
-            fb_chk = {**fb, "_skip_fp_check": True}
-            norm, err = validate_and_normalize(fb_chk, {"used_titles": [], "used_names": []}, fb["archetype"], fb["cast"])
-            if not norm:
-                raise SystemExit(f"Fallback failed validation: {fb['title']} -> {err}")
-            wc = sum(len(s["text"].split()) for s in norm["segments"])
-            print(f"OK fallback '{norm['title']}' ({len(norm['segments'])} segs, {wc} words, lanterns={norm['use_lanterns']})")
+        sample = {
+            "title": "The Red Umbrella Pact",
+            "premise": "I finally learned why my grumpy neighbor left an umbrella on the bridge every rainy Tuesday.",
+            "names": ["Owen", "Hazel", "Theo"],
+            "beats": [
+                "In this town, nobody touches the red umbrella tied to the bridge rail when storm clouds roll in.",
+                "I always thought it belonged to someone forgetful, until I realized it never stayed dry for long.",
+                "Every time rain hit the wooden planks, that bright umbrella waited right at the middle post.",
+                "The rule was simple. You take it home if you need it. You bring it back before sunrise.",
+                "I'm Owen. I fix loose bolts on the bridge chains and hate getting my sleeves soaked.",
+                "Hazel lived across the square. She always carried a worn book and never once checked the sky.",
+                "Theo, her little brother, watched from the cottage window with a warm teacup on his sill.",
+                "He waved whenever I walked past. I used to wave back without thinking twice about it.",
+                "One Tuesday I grabbed the umbrella just for myself because I didn't want my coat wet.",
+                "I hid it behind the stone tower wall and walked straight past Hazel in the downpour.",
+                "Five minutes later I looked back. She sat alone on the bridge planks, hugging her soaked book.",
+                "I hated myself in that second. So I spent the whole next afternoon making things right.",
+                "We raced paper boats in the blue river below and laughed at the park swing till dusk.",
+                "She held up one bright flower from the quay and joked that I still owed her dry shoes.",
+                "Then Friday night hit hard. Rain slammed the deck. Thunder cracked straight over the church steeple.",
+                "I ran out across the bridge with my heart pounding in my ears, searching for Hazel.",
+                "She stood in the storm clutching the tiny brass bell, shivering by the far railing.",
+                "I didn't think twice. I dropped my bag on the wet planks and held that red umbrella right over her head.",
+                "The storm slowed down around us. Neither of us said a single word for a long, quiet minute.",
+                "Then I stood alone on the tower balcony, soaked to my boots, watching the whole town turn gold.",
+                "Down below, Theo cheered from the window with a gift box and Hazel laughed all the way up at me.",
+                "So Hazel, take the umbrella every single storm. I'll happily stand out in the rain for you.",
+            ],
+        }
+        ok, err = validate_prose(sample, load_history(history_path))
+        if not ok:
+            raise SystemExit(f"Self-test prose validation failed: {err}")
+        st = assemble_story(sample, {"shots": []}, "test_arch", CAST_PALETTES[0], "umbrella", "rain")
+        props_seen = sorted({p for s in st["segments"] for p in (s["hero_prop"], s["partner_prop"]) if p})
+        weathers = sorted({s["weather"] for s in st["segments"]})
+        scenes = sorted({s["scene"] for s in st["segments"]})
+        print(f"OK self-test '{st['title']}' | {len(st['segments'])} segs | {sum(len(s['text'].split()) for s in st['segments'])}w | props={props_seen} | weathers={weathers} | scenes={scenes}")
         return
 
     if not args.out:
         raise SystemExit("--out is required")
 
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not api_key:
+        raise SystemExit("GROQ_API_KEY missing — skipping today's run cleanly (no fallback stories enabled).")
+
+    history = load_history(history_path)
+    models = discover_groq_models(api_key)
     rng = random.Random()
     used_archs = set(history.get("used_archetypes", []))
     avail_archs = [a for a in ARCHETYPES if a[0] not in used_archs] or list(ARCHETYPES)
-    archetype_key, archetype_desc = rng.choice(avail_archs)
-    shape_desc = rng.choice(STORY_SHAPES)
-    motif = rng.choice(PREMISE_MOTIFS)
-    palette = rng.choice(CAST_PALETTES)
 
-    chosen = None
-    source = "fallback_bank"
-    api_key = os.environ.get("GROQ_API_KEY", "").strip()
-    if api_key:
-        models = discover_groq_models(api_key)
-        # Try the strongest model twice with JSON mode before moving down the list
-        model_plan = [models[0], models[0]] + models[1:3] if len(models) > 1 else models * 3
-        sys_p, usr_p = build_prompts(history, archetype_key, archetype_desc, shape_desc, motif, args.seed_hint.strip())
-        for attempt, model in enumerate(model_plan[:4]):
-            try:
-                print(f"[Groq] Attempt {attempt + 1}/4 using model={model} seed={archetype_key}...")
-                raw = call_groq(api_key, model, sys_p, usr_p)
-                parsed = extract_json_object(raw)
-                norm, err = validate_and_normalize(parsed, history, archetype_key, palette)
-                if norm:
-                    chosen = norm
-                    source = f"groq:{model}"
-                    break
-                print(f"[WARN] Validation rejected attempt {attempt + 1}: {err}")
-                usr_p += f"\n\nFix this issue from your previous draft: {err}. Output ONLY corrected JSON."
-            except urllib.error.HTTPError as exc:
-                print(f"[WARN] Groq HTTP {exc.code} on {model}")
-            except Exception as exc:
-                print(f"[WARN] Groq attempt {attempt + 1} failed on {model}: {exc}")
-    else:
-        print("[WARN] GROQ_API_KEY not set — selecting unused built-in original story")
+    chosen_story = None
+    source = ""
+    last_err = ""
+    for attempt in range(6):
+        model = models[attempt % len(models)]
+        arch_key, arch_desc = rng.choice(avail_archs)
+        shape_desc = rng.choice(STORY_SHAPES)
+        prop_key, pref_weather, prop_desc = rng.choice(PROP_FOCUSES)
+        palette = rng.choice(CAST_PALETTES)
+        try:
+            print(f"[Groq Step 1] Attempt {attempt + 1}/6 model={model} arch={arch_key} prop={prop_key} weather={pref_weather}...")
+            sp1, up1 = prose_prompts(history, arch_desc, shape_desc, prop_key, pref_weather, prop_desc, args.seed_hint.strip())
+            if last_err:
+                up1 += f"\n\nIMPORTANT fix from previous rejected draft: {last_err}"
+            raw_prose = call_groq(api_key, model, sp1, up1, json_mode=False, temp=0.88, max_tokens=2800)
+            prose, err = parse_prose(raw_prose)
+            if not prose:
+                last_err = err
+                print(f"[WARN] Step 1 parse failed: {err}")
+                continue
+            ok, err = validate_prose(prose, history)
+            if not ok:
+                last_err = err
+                print(f"[WARN] Step 1 validation rejected '{prose['title']}': {err}")
+                continue
 
-    if not chosen:
-        used_titles = {t.lower() for t in history.get("used_titles", [])}
-        cands = [f for f in FALLBACK_STORIES if f["title"].lower() not in used_titles] or list(FALLBACK_STORIES)
-        fb = {**rng.choice(cands), "_skip_fp_check": True}
-        chosen, err = validate_and_normalize(fb, {"used_titles": [], "used_names": []}, fb["archetype"], fb["cast"])
-        if not chosen:
-            raise SystemExit(f"Even fallback failed validation: {err}")
-        chosen["id"] = f"{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d')}_{fb['id']}"
-        source = f"fallback:{fb['id']}"
+            print(f"[Groq Step 2] Directing {len(prose['beats'])} shots for '{prose['title']}'...")
+            sp2, up2 = director_prompts(prose, prop_key, pref_weather)
+            raw_dir = call_groq(api_key, model, sp2, up2, json_mode=True, temp=0.35, max_tokens=4500)
+            shots_obj = extract_json_object(raw_dir)
+            chosen_story = assemble_story(prose, shots_obj, arch_key, palette, prop_key, pref_weather)
+            source = f"groq:{model}"
+            break
+        except urllib.error.HTTPError as exc:
+            last_err = f"HTTP {exc.code}"
+            print(f"[WARN] Groq HTTP {exc.code} on {model}")
+        except Exception as exc:
+            last_err = str(exc)
+            print(f"[WARN] Attempt {attempt + 1} failed on {model}: {exc}")
 
-    chosen["source"] = source
+    if not chosen_story:
+        raise SystemExit(f"All 6 Groq attempts failed strict quality checks (last: {last_err}). Skipping today's run cleanly — ZERO fallback stories used.")
+
+    chosen_story["source"] = source
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(chosen, indent=2) + "\n", encoding="utf-8")
+    out_path.write_text(json.dumps(chosen_story, indent=2) + "\n", encoding="utf-8")
     if args.source_out:
         Path(args.source_out).write_text(source, encoding="utf-8")
 
-    wc = sum(len(s["text"].split()) for s in chosen["segments"])
-    names = [chosen["cast"][r].get("name", r) for r in ("hero", "partner")]
-    print(f"STORY READY: '{chosen['title']}' | cast={names} | {len(chosen['segments'])} segs | {wc} words | lanterns={chosen['use_lanterns']} | source={source}")
-    print(f"PREMISE: {chosen['premise']}")
+    wc = sum(len(s["text"].split()) for s in chosen_story["segments"])
+    names = [chosen_story["cast"][r].get("name", r) for r in ("hero", "partner", "third")]
+    props_used = sorted({p for s in chosen_story["segments"] for p in (s["hero_prop"], s["partner_prop"]) if p})
+    weathers = sorted({s["weather"] for s in chosen_story["segments"]})
+    print(f"STORY READY: '{chosen_story['title']}' | cast={names} | {len(chosen_story['segments'])} segs | {wc} words | props={props_used} | weathers={weathers} | source={source}")
+    print(f"PREMISE: {chosen_story['premise']}")
 
 
 if __name__ == "__main__":
