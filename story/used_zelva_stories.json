@@ -2,12 +2,14 @@
   "used_ids": [
     "lantern_bridge",
     "20261222_the_brass_fish_tradition",
-    "20261222_fb_bell_rang_late"
+    "20261222_fb_bell_rang_late",
+    "20261223_fogbound_promise"
   ],
   "used_titles": [
     "The Lantern Bridge",
     "The Brass Fish Tradition",
-    "The Bell That Rang Late"
+    "The Bell That Rang Late",
+    "Fogbound Promise"
   ],
   "used_names": [
     "Leo",
@@ -17,12 +19,15 @@
     "Garrick",
     "Liora",
     "Tessa",
-    "Ben"
+    "Ben",
+    "Jamie",
+    "Grandpa"
   ],
   "used_archetypes": [
     "siblings_sacrifice_glass_lanterns",
     "ferryman_and_cartographer",
-    "rival_clockmakers"
+    "rival_clockmakers",
+    "grandparent_and_grandkid"
   ],
   "runs": [
     {
@@ -47,6 +52,15 @@
       "archetype": "rival_clockmakers",
       "premise": "Two rival clockmakers argue for years about whose tower chime is faster, until a river fog traps a paper-boat contest and only both bells, rung slightly out of tune together, can guide the children home.",
       "source": "fallback:fb_bell_rang_late"
+    },
+    {
+      "date": "2026-12-23T05:16:46.603251Z",
+      "id": "20261223_fogbound_promise",
+      "title": "Fogbound Promise",
+      "archetype": "grandparent_and_grandkid",
+      "prop_focus": "bell",
+      "premise": "A stubborn grandpa\u2019s bridge bell finally hears a long\u2011held promise during a foggy storm.",
+      "source": "groq:openai/gpt-oss-120b"
     }
   ]
 }
