@@ -447,27 +447,70 @@ PROP_KEYWORDS = [
 ]
 
 
+FEMALE_NAMES = {
+    "lily", "anna", "clara", "rose", "grace", "emma", "hannah", "eva", "lucy",
+    "sophie", "sofia", "chloe", "mia", "zoe", "ellie", "ruby", "ivy", "iris",
+    "fiona", "hazel", "june", "june", "mary", "sarah", "kate", "jane", "elena",
+    "naomi", "leah", "rachel", "violet", "daisy", "bella", "amy", "ella", "tessa",
+}
+MALE_NAMES = {
+    "owen", "milo", "theo", "jack", "sam", "ben", "max", "arthur", "lucas", "noah",
+    "henry", "oliver", "felix", "walter", "harold", "thomas", "james", "peter",
+    "paul", "mark", "daniel", "david", "simon", "martin", "oscar", "miles", "alex",
+    "caleb", "finn", "eli", "ezra", "toby", "charlie", "george", "edward", "frank",
+}
+
+
+def align_outfit_to_character(outfit: dict, name: str, story_text: str):
+    """Never slap a moustache/top-hat on a female character (or bonnet/dress on a male)."""
+    low = name.strip().lower()
+    pron_f = bool(re.search(rf"\b{re.escape(low)}\b[^.!?]{{0,55}}\b(she|her|hers|sister|woman|girl|mother|aunt|grandma)\b", story_text, re.I))
+    pron_m = bool(re.search(rf"\b{re.escape(low)}\b[^.!?]{{0,55}}\b(he|him|his|brother|man|boy|father|uncle|grandpa)\b", story_text, re.I))
+    is_f = low in FEMALE_NAMES or (pron_f and not pron_m)
+    is_m = low in MALE_NAMES or (pron_m and not pron_f)
+    if is_f:
+        outfit.pop("moustache", None)
+        if outfit.get("hat") == "tophat":
+            outfit["hat"] = "bonnet"
+        if not outfit.get("dress"):
+            outfit["dress"] = "#e6cfa4"
+        outfit["build"] = "adult" if outfit.get("build") == "stout" else outfit.get("build", "adult")
+    elif is_m:
+        outfit.pop("dress", None)
+        if outfit.get("hat") == "bonnet":
+            outfit["hat"] = "cap"
+            outfit["cap"] = "#2f4d78"
+
+
 def apply_visual_consistency(segs: list[dict], prose: dict, pref_weather: str):
     n = len(segs)
     names_low = [nm.lower() for nm in prose["names"]]
     for i, s in enumerate(segs):
         txt = s["text"].lower()
-        # 1. Props mentioned in this exact line MUST appear in hand!
+        # 1. Props mentioned in this exact line MUST appear in the right hand!
         for prop_name, pat in PROP_KEYWORDS:
             if re.search(pat, txt):
-                if not s.get("hero_prop") and not s.get("partner_prop"):
-                    if names_low[1] in txt and names_low[0] not in txt:
-                        s["partner_prop"] = prop_name
-                    else:
-                        s["hero_prop"] = prop_name
+                if re.search(rf"\b(never carried|without (an?|the)|no|missing)\s+{prop_name}\b", txt):
+                    continue
+                if names_low[1] in txt and names_low[0] not in txt:
+                    s["partner_prop"] = prop_name
+                    s["hero_prop"] = None
+                else:
+                    s["hero_prop"] = prop_name
+                    s["partner_prop"] = None
                 if prop_name == "bell" and not s.get("sfx"):
                     s["sfx"] = "bell_toll"
                 if prop_name == "paper_boat" and not s.get("sfx"):
                     s["sfx"] = "paper_boat"
                 break
 
-        # 2. Weather mentioned in this exact line MUST appear visually!
-        if re.search(r"\b(rain|raining|downpour|storm|thunder|drenched|soaked)\b", txt):
+        # 2. Weather mentioned in this exact line MUST appear visually (avoiding 'sky stayed clear' / 'rain protection')!
+        clear_hint = bool(re.search(r"\b(sky stayed clear|clear sky|sunshine|sunny|dry sky)\b", txt))
+        if clear_hint:
+            s["weather"] = "clear"
+            s["rain"] = False
+            s["thunder"] = False
+        elif re.search(r"\b(rain|raining|downpour|storm|thunder|drenched|soaked)\b", txt) and "rain protection" not in txt:
             s["weather"] = "rain"
             s["rain"] = True
             if re.search(r"\bthunder|lightning\b", txt):
@@ -476,22 +519,22 @@ def apply_visual_consistency(segs: list[dict], prose: dict, pref_weather: str):
         elif re.search(r"\b(fog|foggy|mist|misty)\b", txt):
             s["weather"] = "fog"
             s["rain"] = False
-        elif re.search(r"\b(snow|snowing|snowflake|frost)\b", txt):
+        elif re.search(r"\b(snow|snowing|snowstorm|snowflake|flakes|frost)\b", txt):
             s["weather"] = "snow"
             s["rain"] = False
-        elif re.search(r"\b(petal|petals|spring)\b", txt):
+        elif re.search(r"\b(petal|petals)\b", txt):
             s["weather"] = "petals"
             s["rain"] = False
 
-        # 3. Places mentioned in this exact line MUST show that place!
+        # 3. Places & solo moments mentioned in this exact line MUST match!
         if re.search(r"\bswing\b", txt):
             s["scene"] = "swing_park"
             s["sfx"] = "swing"
         elif re.search(r"\bwindow\b", txt) and i < n - 1:
             s["scene"] = "town_window"
-            if names_low[0] in txt and names_low[2] not in txt:
-                s["actor"] = "hero"
-            elif names_low[1] in txt and names_low[2] not in txt:
+            if names_low[2] in txt:
+                s["actor"] = "third"
+            elif names_low[1] in txt and names_low[0] not in txt:
                 s["actor"] = "partner"
             else:
                 s["actor"] = "third"
@@ -503,10 +546,33 @@ def apply_visual_consistency(segs: list[dict], prose: dict, pref_weather: str):
                 s["actor"] = "partner"
             else:
                 s["actor"] = "hero"
+        elif re.search(r"\b(i sat alone|sat alone on|stood alone)\b", txt):
+            s["scene"] = "hero_cu"
+            s["who"] = "hero"
+            s["partner_prop"] = None
+        elif re.search(rf"\b({re.escape(names_low[1])}|she|he) sat alone\b|\bhunched over\b", txt):
+            s["scene"] = "partner_alone"
+            s["who"] = "partner"
         elif re.search(r"\b(paper boats?|water below|blue river|stream)\b", txt) and s["scene"] in ("bridge_wide", "duo_bridge") and i not in (0, n - 1):
             s["scene"] = "river_view"
 
-        # 4. Expressive pacing & pauses driven by real emotional beat
+        # 4. Prevent cheerful grins/smirks on painful/worried/lonely/cold lines!
+        sad_cue = bool(re.search(r"\b(cry|crying|cried|tears?|alone|sorry|shiver|hunched|hurt|regret|lost|cold seep|missed)\b", txt))
+        tense_cue = bool(re.search(r"\b(help|storm|howled|slipped|slick|raced|uneasy|scared|panic|danger|shout|thunder|dashed)\b", txt))
+        if sad_cue:
+            s["mood"] = "sad"
+            if s["hero_expr"] in ("laugh", "grin", "smirk", "smile"):
+                s["hero_expr"] = "sad"
+            if s["partner_expr"] in ("laugh", "grin", "smirk", "smile"):
+                s["partner_expr"] = "cry" if s["scene"] == "partner_alone" else "sad"
+        elif tense_cue and s["mood"] not in ("joy", "hope", "climax"):
+            s["mood"] = "tense"
+            if s["hero_expr"] in ("laugh", "grin", "smirk"):
+                s["hero_expr"] = "nervous"
+            if s["partner_expr"] in ("laugh", "grin", "smirk"):
+                s["partner_expr"] = "nervous"
+
+        # 5. Expressive pacing & pauses driven by real emotional beat
         if s["scene"] == "bridge_run":
             s["rate"], s["pitch"], s["pause_after"] = "+12%", "-1Hz", 0.32
             if not s.get("sfx"):
@@ -515,16 +581,8 @@ def apply_visual_consistency(segs: list[dict], prose: dict, pref_weather: str):
             s["rate"], s["pitch"], s["pause_after"] = "+1%", "-2Hz", 0.82
         elif s["mood"] == "sad":
             s["rate"], s["pitch"], s["pause_after"] = "+2%", "-2Hz", 0.62
-            if s["partner_expr"] in ("laugh", "grin", "smile"):
-                s["partner_expr"] = "cry" if s["scene"] == "partner_alone" else "sad"
-            if s["hero_expr"] in ("laugh", "grin", "smile"):
-                s["hero_expr"] = "sad"
         elif s["mood"] == "tense":
             s["rate"], s["pitch"], s["pause_after"] = "+8%", "-1Hz", 0.44
-            if s["hero_expr"] in ("laugh", "grin"):
-                s["hero_expr"] = "nervous"
-            if s["partner_expr"] in ("laugh", "grin"):
-                s["partner_expr"] = "nervous"
         elif s["mood"] == "joy":
             s["rate"], s["pitch"], s["pause_after"] = "+9%", "+1Hz", 0.38
         elif s["mood"] == "hope":
@@ -541,6 +599,16 @@ def apply_visual_consistency(segs: list[dict], prose: dict, pref_weather: str):
             if s["weather"] == "rain":
                 s["weather"] = "clear"
 
+    # 6. Camera variety guard: NEVER repeat the exact same scene more than twice in a row!
+    alt_cycle = ["duo_bridge", "hero_cu", "partner_cu", "bridge_wide", "town_square"]
+    for i in range(2, n - 1):
+        if segs[i]["scene"] == segs[i - 1]["scene"] == segs[i - 2]["scene"]:
+            if segs[i]["scene"] == "tower_balcony":
+                # Keep balcony moments crisp by alternating to close-ups/duo with the sky mood!
+                segs[i]["scene"] = "duo_bridge" if ("we " in segs[i]["text"].lower() or names_low[1] in segs[i]["text"].lower()) else "hero_cu"
+            else:
+                segs[i]["scene"] = alt_cycle[i % len(alt_cycle)]
+
     # First & last beats locked cleanly
     segs[0]["light"] = segs[0]["light"] if segs[0]["light"] in ("day", "golden") else "day"
     segs[-1]["light"] = "sunrise"
@@ -554,11 +622,12 @@ def apply_visual_consistency(segs: list[dict], prose: dict, pref_weather: str):
 
 def assemble_story(prose: dict, shots_obj: dict, arch_key: str, palette: dict, prop_key: str, pref_weather: str) -> dict:
     raw_shots = shots_obj.get("shots", []) if isinstance(shots_obj, dict) else []
+    print(f"[Director] Matched {len(raw_shots)}/{len(prose['beats'])} shot entries")
     segs = []
     n = len(prose["beats"])
     for idx, beat in enumerate(prose["beats"]):
         rs = raw_shots[idx] if idx < len(raw_shots) and isinstance(raw_shots[idx], dict) else {}
-        act = max(1, min(6, int(rs.get("act", 1 + idx * 6 // n))))
+        act = max(1, min(6, int(rs.get("act") or (1 + idx * 6 // n))))
         def_light = "day" if act <= 2 else "golden" if act <= 4 else "storm" if act == 5 else "sunrise"
         light = rs.get("light") if rs.get("light") in VALID_LIGHTS else def_light
         weather = rs.get("weather") if rs.get("weather") in VALID_WEATHERS else (pref_weather if light == "storm" else "clear")
@@ -601,6 +670,9 @@ def assemble_story(prose: dict, shots_obj: dict, arch_key: str, palette: dict, p
         "partner": {"name": prose["names"][1]},
         "third": {"name": prose["names"][2]},
     }, palette)
+    story_txt = " ".join(prose["beats"])
+    for role in ("hero", "partner", "third"):
+        align_outfit_to_character(cast[role], cast[role].get("name", ""), story_txt)
     sid = f"{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d')}_{slugify(prose['title'])}"
     return {
         "id": sid,
@@ -759,8 +831,15 @@ def main():
 
             print(f"[Groq Step 2] Directing {len(prose['beats'])} shots for '{prose['title']}'...")
             sp2, up2 = director_prompts(prose, prop_key, pref_weather)
-            raw_dir = call_groq(api_key, model, sp2, up2, json_mode=True, temp=0.35, max_tokens=4500)
+            raw_dir = call_groq(api_key, model, sp2, up2, json_mode=True, temp=0.3, max_tokens=6000)
             shots_obj = extract_json_object(raw_dir)
+            if len(shots_obj.get("shots", [])) < len(prose["beats"]) and len(models) > 1:
+                alt_m = models[(attempt + 1) % len(models)]
+                print(f"[WARN] Director returned {len(shots_obj.get('shots', []))}/{len(prose['beats'])} shots; retrying Step 2 on {alt_m}")
+                raw_dir2 = call_groq(api_key, alt_m, sp2, up2, json_mode=True, temp=0.2, max_tokens=6000)
+                obj2 = extract_json_object(raw_dir2)
+                if len(obj2.get("shots", [])) > len(shots_obj.get("shots", [])):
+                    shots_obj = obj2
             chosen_story = assemble_story(prose, shots_obj, arch_key, palette, prop_key, pref_weather)
             source = f"groq:{model}"
             break

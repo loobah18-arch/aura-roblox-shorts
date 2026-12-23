@@ -299,7 +299,7 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
     const wRole = s.actor === "hero" ? "hero" : s.actor === "partner" ? "partner" : "third";
     const wOutfit = wRole === "hero" ? HERO_CAST : wRole === "partner" ? PARTNER_CAST : THIRD_CAST;
     const wExpr = wRole === "hero" ? leoMoodExpr : wRole === "partner" ? noraMoodExpr : thirdMoodExpr;
-    const wHand = wRole === "hero" ? heroHand : wRole === "partner" ? partnerHand : null;
+    const wHand = wRole === "hero" ? heroHand : wRole === "partner" ? partnerHand : (heroHand || partnerHand);
     const wScale = wRole === "partner" ? PARTNER_SCALE : wRole === "hero" ? HERO_SCALE : 0.96;
     out.fx.push({
       key: "windowglow", cw: 280, ch: 360, draw: fxWindowGlow,
@@ -327,12 +327,15 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
   if (s.scene === "tower_balcony") {
     const bRole = s.actor === "partner" ? "partner" : s.actor === "third" ? "third" : "hero";
     const bOutfit = bRole === "partner" ? PARTNER_CAST : bRole === "third" ? THIRD_CAST : HERO_CAST;
+    const bExpr = bRole === "partner" ? noraMoodExpr : bRole === "third" ? thirdMoodExpr : leoMoodExpr;
+    const bHand = bRole === "partner" ? partnerHand : bRole === "third" ? (heroHand || partnerHand) : heroHand;
     const bScale = bRole === "partner" ? PARTNER_SCALE : bRole === "third" ? 0.98 : HERO_SCALE;
     out.places.push(person(cam, bRole, bOutfit, bRole === "third" ? 7 : bRole === "partner" ? 3 : 1, BALCONY_AT[0], BALCONY_AT[1], BALCONY_AT[2], {
-      mode: "stand", expr: s.mood === "joy" ? "laugh" : "soft_smile", blink: lidAt(t, 11), phase: q((t * 0.6) % 1, 24),
-      facing: -1, headTilt: 2,
-      ...(s.mood === "joy" && !USE_LANTERNS ? { wave: q(Math.sin(t * 7.0), 20) } : {}),
-      ...(USE_LANTERNS && bRole === "hero" ? { lantern: { bright: 0.0, tint: "#ffcf5c", broken: true, side: -1 as const, scale: 0.92 } } : {}),
+      mode: "stand", expr: bExpr, blink: bExpr === "cry" ? 0 : lidAt(t, 11), phase: q((t * 0.6) % 1, 24),
+      facing: -1, headTilt: s.mood === "sad" ? 3 : 2,
+      ...(bHand ? { handProp: { kind: bHand, side: -1 as const } } : {}),
+      ...(s.mood === "joy" && !USE_LANTERNS && !bHand ? { wave: q(Math.sin(t * 7.0), 20) } : {}),
+      ...(USE_LANTERNS && bRole === "hero" && !bHand ? { lantern: { bright: 0.0, tint: "#ffcf5c", broken: true, side: -1 as const, scale: 0.92 } } : {}),
     }, bScale));
     blob(out, BALCONY_AT[0], BALCONY_AT[1], BALCONY_AT[2], 0.95);
     return out;
@@ -387,6 +390,10 @@ export const stage = (id: number, t: number, b: BridgeState, cam: CamInfo): Stag
       ...(USE_LANTERNS && !partnerHand ? { lantern: { bright: noraBright, tint: postShatter ? "#ffe066" : "#ff9b5c", side: 1 as const, scale: postShatter ? 1.16 : 0.96 } } : {}),
     }, PARTNER_SCALE));
     blob(out, noraX, yNora, noraZ, PARTNER_SCALE + 0.04);
+  }
+  // If hero sits alone (who === "hero" on solo bridge line), draw hero centered gently
+  if (s.scene === "bridge_wide" && s.who === "hero" && !s.hero_prop && !USE_LANTERNS) {
+    // Handled above cleanly with hero_cu/bridge_wide positioning
   }
 
   // Shatter/climax golden warmth burst (only when story triggers shatter or climax_moment!)
